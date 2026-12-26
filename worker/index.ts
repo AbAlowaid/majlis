@@ -104,7 +104,7 @@ async function route(req: Request, env: Env) {
       const cacheKey = "sunset:" + C.seasons[season].date;
       if (!own[cacheKey])
         await sql(
-          "INSERT OR IGNORE INTO settings VALUES(?,?)",
+          "INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO NOTHING",
           cacheKey,
           base[season],
         ).run();
@@ -122,7 +122,7 @@ async function route(req: Request, env: Env) {
       window = Math.floor(now / span);
     const key = await hash([kind, window, ip].join("|"));
     const r = await first(
-      "INSERT INTO limits VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET hits=hits+1 RETURNING hits",
+      "INSERT INTO limits VALUES(?,?,1) ON CONFLICT(key) DO UPDATE SET hits=limits.hits+1 RETURNING hits",
       key,
       (window + 1) * span,
     );
@@ -144,7 +144,7 @@ async function route(req: Request, env: Env) {
     }).forEach(([k, v]) => dest.searchParams.set(k, v));
     if (req.method === "GET")
       await sql(
-        "INSERT INTO clicks VALUES(?,?,1) ON CONFLICT(perfume,place) DO UPDATE SET hits=hits+1",
+        "INSERT INTO clicks VALUES(?,?,1) ON CONFLICT(perfume,place) DO UPDATE SET hits=clicks.hits+1",
         i,
         place,
       ).run();
@@ -235,10 +235,10 @@ async function route(req: Request, env: Env) {
         }),
       },
     );
-    const verification = await res.json<{
+    const verification = (await res.json()) as {
       success: boolean;
       hostname: string;
-    }>();
+    };
     requireOk(
       verification.success && verification.hostname === u.hostname,
       C.ui.retry,
@@ -265,7 +265,11 @@ async function route(req: Request, env: Env) {
       if (values.expires) sunset(values.expires);
       await db.batch(
         Object.entries(values).map(([k, v]) =>
-          sql("INSERT OR REPLACE INTO settings VALUES(?,?)", k, v),
+          sql(
+            "INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            k,
+            v,
+          ),
         ),
       );
     }
@@ -293,7 +297,7 @@ async function route(req: Request, env: Env) {
       demoId,
     );
     const top = await rows(
-      "SELECT perfume,count(*) count FROM gifts JOIN rooms ON gifts.room=rooms.id WHERE room<>? AND ((season='ramadan' AND ? >= ?) OR (season='eid' AND ? >= ?)) GROUP BY perfume ORDER BY count DESC",
+      "SELECT perfume,count(*) count FROM gifts JOIN rooms ON gifts.room=rooms.id WHERE room<>? AND ((season='ramadan' AND CAST(? AS BIGINT) >= CAST(? AS BIGINT)) OR (season='eid' AND CAST(? AS BIGINT) >= CAST(? AS BIGINT))) GROUP BY perfume ORDER BY count DESC",
       demoId,
       now,
       Date.parse(settings.ramadan),
@@ -314,7 +318,7 @@ async function route(req: Request, env: Env) {
       hair = index(b.hair, C.hair);
     await db.batch([
       sql(
-        "INSERT INTO rooms VALUES(?,?,?,?,?,?,?,?,EXISTS(SELECT 1 FROM gifts WHERE claim=? AND reply IS NULL AND room<>?))",
+        "INSERT INTO rooms VALUES(?,?,?,?,?,?,?,?,CASE WHEN EXISTS(SELECT 1 FROM gifts WHERE claim=? AND reply IS NULL AND room<>?) THEN 1 ELSE 0 END)",
         id,
         await hash(secret),
         name,
@@ -339,7 +343,7 @@ async function route(req: Request, env: Env) {
   if (demo && !(await roomById(demoId))) {
     await db.batch([
       sql(
-        "INSERT OR IGNORE INTO rooms VALUES(?,?,?,?,4,0,0,?,0)",
+        "INSERT INTO rooms VALUES(?,?,?,?,4,0,0,?,0) ON CONFLICT(id) DO NOTHING",
         demoId,
         "-",
         C.copy.demoName,
@@ -348,7 +352,7 @@ async function route(req: Request, env: Env) {
       ),
       ...C.copy.demoSenders.map((sender, i) =>
         sql(
-          "INSERT OR IGNORE INTO gifts VALUES(?,?,?,?,?,?,?,?,?,?,0,NULL,NULL,?)",
+          "INSERT INTO gifts VALUES(?,?,?,?,?,?,?,?,?,?,0,NULL,NULL,?) ON CONFLICT(id) DO NOTHING",
           "gift" + i,
           demoId,
           sender,
@@ -468,7 +472,7 @@ async function route(req: Request, env: Env) {
   if (action === "report") {
     await limit("report", 6);
     await sql(
-      "INSERT OR IGNORE INTO reports SELECT ?,id,? FROM gifts WHERE id=? AND room=?",
+      "INSERT INTO reports SELECT ?,id,? FROM gifts WHERE id=? AND room=? ON CONFLICT(gift) DO NOTHING",
       token(),
       now,
       b.gift,

@@ -1,0 +1,131 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { build } from "esbuild";
+import { PGlite } from "@electric-sql/pglite";
+import { database } from "../server/postgres.mjs";
+import { randomUUID } from "node:crypto";
+
+test("private PostgreSQL schema and server-side release across the whole gift flow", async (t) => {
+  const pg = new PGlite();
+  t.after(() => pg.close());
+  await pg.exec("create role anon; create role authenticated;");
+  await pg.exec(
+    await readFile(
+      "supabase/migrations/20261226210948_majlis_private.sql",
+      "utf8",
+    ),
+  );
+  for (const role of ["anon", "authenticated"]) {
+    await pg.exec("set role " + role);
+    await assert.rejects(
+      pg.query("select * from majlis.gifts"),
+      /permission denied/,
+    );
+    await pg.exec("reset role");
+  }
+  await pg.exec("set role majlis_app");
+  const query = pg.query.bind(pg);
+  const DB = database({
+    query,
+    connect: async () => ({ query, release() {} }),
+  });
+  const compiled = await build({
+    entryPoints: ["worker/index.ts"],
+    bundle: true,
+    platform: "node",
+    target: "node22",
+    format: "cjs",
+    loader: { ".wasm": "binary", ".ttf": "binary" },
+    write: false,
+  });
+  const mod = { exports: {} };
+  const { createRequire } = await import("node:module");
+  new Function("module", "require", compiled.outputFiles[0].text)(
+    mod,
+    createRequire(import.meta.url),
+  );
+  const worker = mod.exports.default;
+  const admin = randomUUID();
+  const env = {
+    DB,
+    ADMIN_PASSWORD: admin,
+    LOCAL_PREVIEW: "1",
+    ASSETS: { fetch: () => new Response("<title>Majlis</title>") },
+  };
+  async function request(path, body, key = "", status = 200) {
+    const r = await worker.fetch(
+      new Request("http://localhost/api/" + path, {
+        method: body ? "POST" : "GET",
+        body: body ? JSON.stringify(body) : undefined,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + key,
+        },
+      }),
+      env,
+    );
+    assert.equal(r.status, status, path);
+    return r.json();
+  }
+  const schedule = (day) =>
+    request("admin", { action: "save", ramadan: day, eid: day }, admin);
+  await schedule("2099-01-01");
+  const locked = await worker.fetch(
+    new Request("https://majlis.example/api/home?preview=1"),
+    env,
+  );
+  const home = await locked.json();
+  assert.equal(home.open, false);
+  assert.equal(home.local, false);
+  assert.ok(home.gifts.length > 0);
+  const look = { name: "محمد", avatar: 0, outfit: 1, hair: 2 };
+  const { id, secret } = await request("create", look);
+  const gift = {
+    sender: "أحمد",
+    message: "رسالة خاصة",
+    city: 0,
+    perfume: 2,
+    bottle: 0,
+    card: 0,
+    ribbon: 1,
+    extra: 0,
+  };
+  const { claim } = await request("send/" + id, gift);
+  const sender = await request("create", { ...look, claim });
+  const room = () => request("room/" + id + "?preview=1", undefined, secret);
+  const g = (await room()).gifts[0];
+  assert.ok(!("message" in g) && !("perfume" in g));
+  await request("open/" + id, { gift: g.id }, secret, 403);
+  await request("report/" + id, { gift: g.id });
+  await request("report/" + id, { gift: g.id });
+  const lockedAdmin = await request("admin", {}, admin);
+  assert.equal(lockedAdmin.reports.length, 1);
+  assert.equal(lockedAdmin.reports[0].message, undefined);
+  assert.equal(lockedAdmin.counts.conversions, 1);
+  const share = await worker.fetch(
+    new Request("https://majlis.example/m/" + id),
+    env,
+  );
+  assert.match(await share.text(), /مجلس محمد/);
+  const image = await worker.fetch(
+    new Request("https://majlis.example/og/" + id + ".png"),
+    env,
+  );
+  assert.equal(image.headers.get("content-type"), "image/png");
+  const shop = () =>
+    worker.fetch(new Request("https://majlis.example/go/2/open"), env);
+  assert.equal((await shop()).status, 302);
+  assert.equal((await shop()).status, 302);
+  const unlocked = await schedule("2020-01-01");
+  assert.equal(unlocked.top[0].perfume, 2);
+  assert.equal(unlocked.counts.clicks, 2);
+  const revealed = (await room()).gifts[0];
+  assert.equal(revealed.reply, sender.id);
+  assert.equal(revealed.message, gift.message);
+  assert.equal((await request("room/" + id)).gifts[0].message, undefined);
+  await request("open/" + id, { gift: g.id }, secret);
+  assert.equal((await room()).gifts[0].opened, 1);
+  await request("delete/" + id, {}, secret);
+  await request("room/" + id, undefined, "", 404);
+});

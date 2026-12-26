@@ -1,6 +1,6 @@
 # مجلس جزل
 
-تجربة هدايا عطرية افتراضية بالعربية. الهدية للتهنئة، ولا يتم شحن أي عطر إلا بالشراء من المتجر. التطبيق مستقل عن FamilyTree، ويعتمد على Vite وTypeScript وReact وThree.js مع Cloudflare Workers وD1.
+تجربة هدايا عطرية افتراضية بالعربية. الهدية للتهنئة، ولا يتم شحن أي عطر إلا بالشراء من المتجر. التطبيق مستقل عن FamilyTree، ويعتمد على Vite وTypeScript وReact وThree.js. تعمل نسخة الإنتاج على Vercel مع Supabase PostgreSQL، وتستخدم المعاينة المحلية Cloudflare Workers وD1.
 
 ## التشغيل المحلي على ويندوز
 
@@ -71,7 +71,19 @@ node tests/opening.mjs
 node tests/gestures.mjs
 ```
 
-## التحضير للنشر بعد الموافقة
+## نشر الإنتاج على Vercel وSupabase
+
+يُنشر الفرع `main` تلقائيًا عبر تكامل GitHub مع Vercel. يبني الأمر `npm run build:vercel` الواجهة والدالة في `.vercel/output`. يقدّم Vercel الصور والتسجيلات مباشرة. تمر صفحات المجالس وطلبات API وصور المشاركة وروابط المتجر عبر الدالة. لا تقرأ الدالة `LOCAL_PREVIEW`.
+
+لإعداد بيئة جديدة اتبع الخطوات التالية.
+
+1. استخدم مشروع Supabase مستقلًا وطبّق ملفات `supabase/migrations` بالترتيب مرة واحدة. عيّن كلمة مرور عشوائية للدور `majlis_app` من قناة إدارة آمنة. الجداول داخل مخطط خاص اسمه `majlis` مع تفعيل أمان الصفوف.
+2. في Vercel اضبط `DATABASE_URL` على رابط مجمّع الاتصالات Supavisor في وضع المعاملات بالمنفذ 6543 والمستخدم `majlis_app.<project-ref>`. ضع كلمة المرور بترميز URL. لا تضف خيارات تعطل التحقق من شهادة الخادم. شهادة الجذر العامة في `server/supabase-ca.crt` من [Supabase](https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt).
+3. اختر كلمة مرور قوية ومستقلة للوحة `/admin` وضعها في `ADMIN_PASSWORD`. أضف أسماء مضيفي الإنتاج إلى Cloudflare Turnstile واضبط `TURNSTILE_SITE_KEY` و`TURNSTILE_SECRET`. احفظ المتغيرات الأربعة في نطاق الإنتاج فقط. لا تستخدم البادئة `VITE_` ولا ترفع ملفات الأسرار إلى Git.
+4. شغّل `npm test` و`npm run test:postgres` و`npm run build:vercel` قبل الدفع. اختبار PostgreSQL يستعمل قاعدة مؤقتة في الذاكرة. لا يتصل بقاعدة الإنتاج.
+5. بعد النشر افحص `/api/home` وصفحة مجلس ورابط صورته. عند إضافة نطاق جديد حدّث قائمة مضيفي Turnstile قبل مشاركة الرابط. لا تستعمل رابط معاينة Vercel لإرسال هدايا حقيقية.
+
+## النشر البديل على Cloudflare Workers وD1
 
 1. سجّل الدخول بحساب Cloudflare المخوّل عبر `npx wrangler login`. أنشئ قاعدة عبر `npx wrangler d1 create majlis` وانسخ database_id إلى wrangler.jsonc بدل الأصفار.
 2. طبّق الجداول عبر `npx wrangler d1 execute majlis --remote --file=schema.sql`. راجع اسم القاعدة قبل التنفيذ.
