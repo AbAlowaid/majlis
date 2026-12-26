@@ -30,7 +30,7 @@ import {
   Store,
   Send,
   MailOpen,
-  Star,
+  Trophy,
   PartyPopper,
   Sparkles,
   Settings,
@@ -42,6 +42,7 @@ import {
   config as C,
   defaults,
   noAvatar,
+  platinumAt,
   type Gift,
   type Room,
   type Look,
@@ -324,6 +325,7 @@ function App() {
     timer.current = window.setTimeout(() => say(""), 3700);
   }
   const [tv, showTV] = useState(false);
+  const [powered, powerTV] = useState(false);
   const [channel, tune] = useState(0);
   const [clip, selectClip] = useState(0);
   const radio = useRadio(
@@ -744,17 +746,20 @@ function App() {
                       : C.ui.left +
                         " " +
                         (stage[0] - n) +
-                        (" " + C.ui.gifts)}{" "}
-                  {stage[0] === 8
-                    ? C.ui.lightsOn
-                    : stage[0] === 3
-                      ? C.ui.rugOn
-                      : C.ui.waterOn}
+                        (" " +
+                          (stage[0] - n > 10 ? C.ui.gift : C.ui.gifts))}{" "}
+                  {stage[0] === platinumAt
+                    ? C.ui.surpriseOn
+                    : stage[0] === 8
+                      ? C.ui.lightsOn
+                      : stage[0] === 3
+                        ? C.ui.rugOn
+                        : C.ui.waterOn}
                 </>
               ) : (
                 <>
-                  {C.ui.full + " "}
-                  <Star size={15} />
+                  <Trophy size={17} className="platinum-cup" />
+                  {C.ui.platinum + " · " + C.ui.full}
                 </>
               )}
             </button>
@@ -822,12 +827,23 @@ function App() {
         creating={page === C.ui.create}
         channel={channel}
         watching={tv}
+        powered={powered}
+        quiet={quiet}
         clip={clip}
         station={radio.active ? radio.index : null}
         interact={(id) => {
+          if (id === "tvOff") {
+            powerTV(false);
+            televisionClick();
+            return;
+          }
+          if (id === "tvEnded") {
+            selectClip((i) => (i + 1) % C.television[channel].clips.length);
+            return;
+          }
           if (tv) {
             if (id === "tvWatch") {
-              document.querySelector<HTMLAnchorElement>(".tv-watch")?.click();
+              powerTV(true);
               return;
             }
             televisionClick();
@@ -837,12 +853,18 @@ function App() {
               tune((i) => (i + (id === "tvNext" ? 1 : -1) + count) % count);
               selectClip(0);
             }
-            if (id === "tvClip")
-              selectClip((i) => (i + 1) % C.television[channel].clips.length);
+            if (id === "tvClip" || id === "tvPreviousClip") {
+              const count = C.television[channel].clips.length;
+              selectClip(
+                (i) => (i + (id === "tvClip" ? 1 : -1) + count) % count,
+              );
+            }
             return;
           }
-          if (id === "radio") radio.next();
-          else if (id === "tv") openTV();
+          if (id === "radio") {
+            powerTV(false);
+            radio.next();
+          } else if (id === "tv") openTV();
           else if (id.startsWith("family")) greet((v) => v + 1);
           else if (id === "coffee") notify(C.ui.greetings[2]);
         }}
@@ -1362,12 +1384,28 @@ function App() {
             {page === C.ui.levels && (
               <>
                 {C.stages.map(([x, s]) => (
-                  <div className="line" key={x}>
+                  <div
+                    className={
+                      x === platinumAt ? "line level platinum" : "line level"
+                    }
+                    key={x}
+                  >
+                    {x === platinumAt && <Trophy className="platinum-cup" />}
+                    <span>
+                      <b>{x === platinumAt && n >= x ? C.ui.platinum : s}</b>
+                      {" " +
+                        C.ui.at +
+                        " " +
+                        x +
+                        " " +
+                        (x > 10 ? C.ui.gift : C.ui.gifts)}
+                      {x === platinumAt && n >= x && (
+                        <small>
+                          {C.ui.platinumReward.replace("{brand}", C.brand)}
+                        </small>
+                      )}
+                    </span>
                     {n >= x ? <Check /> : <LockKeyhole />}
-                    {s}
-                    {" " + C.ui.at + " "}
-                    {x}
-                    {" " + C.ui.gifts}
                   </div>
                 ))}
                 <Button cls="gold" click={() => go(C.ui.sharing)}>

@@ -1,4 +1,6 @@
 import * as T from "three";
+import { config } from "../config";
+import { perfumeModel } from "./bottle";
 import {
   fabric,
   group,
@@ -17,6 +19,7 @@ export function relatives(
   b: Tools,
   host: boolean,
   entrance: boolean,
+  platinum: boolean,
 ) {
   const { put, ball, rod, line, shadow, target } = b;
   const charcoal = "#292538",
@@ -38,6 +41,19 @@ export function relatives(
     c.fillStyle = "#b62b2c";
     for (const x of [5, 12, 239, 246]) c.fillRect(x, 0, 4, 256);
   });
+  // Share one set of geometry, label and reflection textures among the four hands.
+  const gold = platinum
+    ? perfumeModel(
+        {
+          ...config.perfumes[0],
+          shape: "round",
+          label: "#eba022",
+          ink: "#44220d",
+        },
+        0,
+        true,
+      )
+    : null;
   const people = Array.from({ length: 4 }, (_, i) => {
     const grandpa = i === 0,
       grandma = i === 3,
@@ -304,8 +320,29 @@ export function relatives(
       [-side * 0.425, 0.904, 0.807],
       0.223,
     );
+    const bottle = gold?.clone();
     ball(seated, skin, -side * 0.398, 0.916, 0.882, 0.19);
-    if (!kid) {
+    if (bottle) {
+      const hand = group(seated, -side * 0.49, 0.91, 1.06);
+      hand.rotation.y = x * 0.047;
+      bottle.scale.setScalar(kid ? 0.61 : 0.57);
+      hand.add(bottle);
+      // Cup the base with the palm and curl the fingers around the lower glass.
+      ball(hand, skin, 0, -0.016, -0.014, 0.219, 0.093, 0.204);
+      ball(hand, skin, -side * 0.18, 0.115, 0.08, 0.118, 0.144, 0.143);
+      ball(hand, skin, side * 0.154, 0.085, 0.117, 0.104, 0.113, 0.134);
+      for (let finger = 0; finger < 2; finger++)
+        ball(
+          hand,
+          skin,
+          -side * (0.144 + finger * 0.01),
+          0.085 + finger * 0.091,
+          0.19,
+          0.104,
+          0.054,
+          0.066,
+        );
+    } else if (!kid) {
       put(
         seated,
         "pot",
@@ -342,7 +379,7 @@ export function relatives(
       );
     }
     target(seated, "family" + i, 0, 1.89, 0.12, 2.38, 3.84, 1.91);
-    return { head, arm, side };
+    return { head, arm, side, bottle };
   });
   const cat = group(root, -4.48, 0.12, 2.33);
   cat.rotation.y = 0.44;
@@ -437,7 +474,7 @@ export function relatives(
     },
     animate(t: number, reduce: boolean) {
       if (reduce) return;
-      people.forEach(({ head, arm, side }, i) => {
+      people.forEach(({ head, arm, side, bottle }, i) => {
         const elapsed = t - last;
         const wave =
           who === i && elapsed > 0 && elapsed < 2.12
@@ -451,6 +488,10 @@ export function relatives(
         head.rotation.z = 0.048 * Math.sin(t * 0.89 + i) - side * wave * 0.104;
         arm.rotation.z = side * wave * (1.68 + 0.26 * Math.sin(elapsed * 13));
         arm.rotation.x = -wave * 0.55;
+        if (bottle) {
+          bottle.rotation.y = 0.12 * Math.sin(t * 1.8 + i) + wave * 0.44;
+          bottle.rotation.z = side * wave * 0.14;
+        }
       });
       const k = Math.min(1, (t - pet) / 1.25);
       cat.position.y = 0.12 + Math.abs(Math.sin(k * 2 * pi)) * (1 - k) * 0.94;

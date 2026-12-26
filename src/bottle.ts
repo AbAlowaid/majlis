@@ -120,12 +120,12 @@ function gloss(color: string, glass = false) {
     side: glass ? T.DoubleSide : T.FrontSide,
   });
 }
-export function perfumeModel(item: Item, color: number) {
+export function perfumeModel(item: Item, color: number, trophy = false) {
   const body = new T.Group();
   function turn(m: T.Material, profile: number[][], flat = 1) {
     const geom = new T.LatheGeometry(
       profile.map(([r, h]) => new T.Vector2(r, h)),
-      80,
+      trophy ? 24 : 80,
     );
     const mesh = new T.Mesh(geom, m);
     mesh.rotation.y = Math.PI;
@@ -133,11 +133,10 @@ export function perfumeModel(item: Item, color: number) {
     body.add(mesh);
     return mesh;
   }
-  const black = gloss("#0b090e"),
-    gold = gloss("#b98439");
+  const black = gloss(trophy ? "#c57b11" : "#0b090e");
   const art = artwork(item);
   if (item.shape === "round") {
-    const coat = gloss(C.bottles[color]);
+    const coat = gloss(trophy ? "#d38308" : C.bottles[color]);
     turn(coat, [
       [0, 0],
       [0.353, 0],
@@ -159,7 +158,7 @@ export function perfumeModel(item: Item, color: number) {
       [0.225, 1.758],
       [0, 1.76],
     ]);
-    turn(black, [
+    turn(trophy ? gloss("#6c340e") : black, [
       [0.21, 1.322],
       [0.22, 1.325],
       [0.22, 1.348],
@@ -203,7 +202,7 @@ export function perfumeModel(item: Item, color: number) {
       ],
       0.71,
     );
-    turn(gold, [
+    turn(gloss("#b98439"), [
       [0, 1.31],
       [0.165, 1.31],
       [0.166, 1.39],

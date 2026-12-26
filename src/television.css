@@ -43,7 +43,6 @@ main.watching .stage.world {
   );
 }
 .television button,
-.television a,
 .tv-remote {
   pointer-events: auto;
 }
@@ -113,11 +112,165 @@ main.watching .stage.world {
   font-size: 14px;
   font-weight: 700;
 }
-.tv-watch {
+.tv-play button.tv-watch {
   background: var(--teal);
   color: white;
   flex: 3;
 }
+.tv-play b {
+  min-width: 42px;
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.tv-play button {
+  padding: 0 5px;
+  font-size: 13px;
+}
+.television .tv-off {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: 5%;
+  color: #9d351b;
+}
+.tv-plane {
+  position: absolute;
+  inset: 0;
+  height: var(--land);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+.watching .tv-plane,
+.touring .tv-plane {
+  height: 100%;
+}
+.inside .tv-plane,
+.receiving .tv-plane {
+  z-index: 5;
+  height: 100%;
+}
+.inside:has(.tv-plane) .work:not(.showcase, .creating) {
+  padding-top: max(102px, calc(90px + env(safe-area-inset-top)));
+}
+.tv-mini-stop {
+  display: none;
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  left: 105px;
+  pointer-events: auto;
+}
+.inside .tv-plane .tv-mini-stop {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+}
+.tv-mini-stop svg {
+  width: 16px;
+}
+main:not(.watching) .tv-plane .tv-glass.docked,
+main.inside .tv-plane .tv-glass,
+main.receiving .tv-plane .tv-glass {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  left: 14px;
+  right: auto;
+  width: 360px;
+  height: 288px;
+  visibility: visible;
+  transform-origin: top left;
+  transform: scale(0.23) !important;
+  box-shadow:
+    0 0 0 10px #422617,
+    0 0 0 18px #b77237,
+    0 12px 30px #55251088;
+}
+main:not(.inside, .receiving, .watching) .tv-glass.docked {
+  top: 84px;
+}
+@media (min-aspect-ratio: 11/10) {
+  main.inside:has(.showcase, .creating) .tv-plane .tv-glass {
+    left: auto;
+    right: 14px;
+    transform-origin: top right;
+  }
+  main.inside:has(.showcase, .creating) .tv-mini-stop {
+    left: auto;
+    right: 105px;
+  }
+}
+.tv-glass {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 360px;
+  height: 288px;
+  visibility: hidden;
+  transform-origin: 0 0;
+  background: #111;
+  border-radius: 6%;
+  overflow: hidden;
+}
+.watching .tv-glass {
+  pointer-events: auto;
+}
+.tv-player,
+.tv-player iframe,
+.tv-error {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+}
+.tv-player[hidden] {
+  display: none;
+}
+.tv-error {
+  color: white;
+  background: #201c19;
+  padding: 18px;
+  font-size: 19px;
+}
+.simple-plane {
+  z-index: 7;
+  display: grid;
+  place-items: center;
+  padding: 70px 0 165px;
+}
+.simple-plane .tv-glass {
+  position: relative;
+  width: min(90vw, 550px);
+  height: min(60vw, 42dvh, 350px);
+  min-height: 200px;
+  visibility: visible;
+  box-shadow:
+    0 0 0 7px #854426,
+    0 0 0 10px #deac62;
+}
+main:not(.watching) .simple-plane .tv-glass {
+  position: absolute;
+  top: 125px;
+  left: auto;
+  right: 5%;
+  transform-origin: top right;
+  transform: scale(0.24);
+}
+@media (max-width: 350px) {
+  .tv-play button {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .tv-play button svg {
+    width: 14px;
+  }
+}
+.television .tv-static {
+  background: transparent;
+  border: none;
+  width: auto;
+}
+
 .simple-tv {
   background: #382116d9;
   backdrop-filter: blur(6px);
@@ -158,6 +311,24 @@ main.watching .stage.world {
   }
   .tv-play {
     flex-direction: column;
+    gap: 4px;
+  }
+  .tv-play b {
+    height: 18px;
+  }
+  .simple-plane {
+    padding: 4% 39% 4% 0;
+  }
+  .simple-plane .tv-glass {
+    width: 54vw;
+    height: 68dvh;
+  }
+  .television .tv-off {
+    right: auto;
+    left: 63%;
+  }
+  .television .tv-back {
+    right: 2%;
   }
   .tv-play > * {
     width: 100%;

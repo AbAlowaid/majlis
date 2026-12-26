@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { config as C, type Wrap } from "../config";
-import Television from "./Television";
+import { config as C, platinumAt, type Wrap } from "../config";
+import Television, { Broadcast } from "./Television";
 import type { StageData } from "./scene";
 import { positions, motif, bottleSvg } from "./art";
 import { view, type Controls } from "./orbit";
@@ -15,6 +15,7 @@ import {
   Flame,
   Radio,
   Tv,
+  Power,
 } from "lucide-react";
 function FlatBox({ g }: { g: Wrap }) {
   return (
@@ -41,6 +42,7 @@ function FlatBox({ g }: { g: Wrap }) {
   );
 }
 export default function Stage(props: StageData) {
+  const display = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLCanvasElement>(null),
     select = useRef(props.select);
   select.current = props.select;
@@ -141,6 +143,7 @@ export default function Stage(props: StageData) {
             engine,
             paused,
             live,
+            display,
           );
       })
       .catch(() => setFlat(true));
@@ -155,6 +158,7 @@ export default function Stage(props: StageData) {
         className={
           "stage " +
           (flat ? "flat " : !focus && !props.creating ? "world " : "") +
+          (flat && gifts.length >= platinumAt ? "platinum-family " : "") +
           (props.paused ? "paused " : "") +
           (focus ? "view " : "") +
           (motion || "")
@@ -218,7 +222,9 @@ export default function Stage(props: StageData) {
                   : {}
               }
             />
-            {gifts.length >= 15 && <span className="flatWater">⛲</span>}
+            {gifts.length >= 15 && gifts.length < platinumAt && (
+              <span className="flatWater">⛲</span>
+            )}
             <Flame className="burn" />
             {positions(Math.min(12, gifts.length)).map(({ x, z, s }, j) => (
               <button
@@ -318,8 +324,31 @@ export default function Stage(props: StageData) {
             <Tv size={20} />
           </button>
         )}
+      {props.powered && (
+        <div className={"tv-plane" + (flat ? " simple-plane" : "")}>
+          <div className="tv-glass" ref={display}>
+            <Broadcast
+              channel={props.channel}
+              clip={props.clip}
+              interact={props.interact}
+              quiet={props.quiet}
+              watching={props.watching}
+            />
+          </div>
+          {!props.watching && (
+            <button
+              className="tv-mini-stop round"
+              aria-label={C.ui.tvStop}
+              onClick={() => props.interact("tvOff")}
+            >
+              <Power size={16} />
+            </button>
+          )}
+        </div>
+      )}
       {props.watching && (
         <Television
+          powered={props.powered}
           channel={props.channel}
           clip={props.clip}
           interact={props.interact}
@@ -385,34 +414,38 @@ export default function Stage(props: StageData) {
           </div>
         </div>
       )}
-      {flat && !focus && !tour && gifts.length >= 8 && (
-        <svg
-          className="chandelier"
-          width={84}
-          viewBox="0 0 84 240"
-          preserveAspectRatio="none"
-          fill="none"
-          stroke="currentColor"
-        >
-          <path d="M42 0V180M42 131L12 174M42 131L72 174M6 173Q42 209 78 173M42 188V225" />
-          {[12, 27, 42, 57, 72].map((x, i) => (
-            <g
-              key={i}
-              transform={
-                "translate(" +
-                x +
-                " " +
-                (173 + Math.sin((i * Math.PI) / 4) * 12) +
-                ")"
-              }
-            >
-              <path d="M0 0V-12M0 0V18L-4 22L0 27L4 22L0 18" fill="#ffe9b5" />
-              <ellipse cy={-16} rx={4} ry={8} fill="#fff4b2" />
-            </g>
-          ))}
-          <path d="M42 218L36 226L42 237L48 226Z" fill="#ffcf69" />
-        </svg>
-      )}
+      {flat &&
+        !focus &&
+        !tour &&
+        gifts.length >= 8 &&
+        gifts.length < platinumAt && (
+          <svg
+            className="chandelier"
+            width={84}
+            viewBox="0 0 84 240"
+            preserveAspectRatio="none"
+            fill="none"
+            stroke="currentColor"
+          >
+            <path d="M42 0V180M42 131L12 174M42 131L72 174M6 173Q42 209 78 173M42 188V225" />
+            {[12, 27, 42, 57, 72].map((x, i) => (
+              <g
+                key={i}
+                transform={
+                  "translate(" +
+                  x +
+                  " " +
+                  (173 + Math.sin((i * Math.PI) / 4) * 12) +
+                  ")"
+                }
+              >
+                <path d="M0 0V-12M0 0V18L-4 22L0 27L4 22L0 18" fill="#ffe9b5" />
+                <ellipse cy={-16} rx={4} ry={8} fill="#fff4b2" />
+              </g>
+            ))}
+            <path d="M42 218L36 226L42 237L48 226Z" fill="#ffcf69" />
+          </svg>
+        )}
     </>
   );
 }

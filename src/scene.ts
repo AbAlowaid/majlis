@@ -4,7 +4,13 @@ import { sound } from "./sound";
 import { perfumeModel } from "./bottle";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { config as C, type Look, type Gift, type Wrap } from "../config";
+import {
+  config as C,
+  platinumAt,
+  type Look,
+  type Gift,
+  type Wrap,
+} from "../config";
 import { printBox, texture, label, tag, positions } from "./art";
 
 export type StageData = {
@@ -13,6 +19,8 @@ export type StageData = {
   station: number | null;
   channel: number;
   watching: boolean;
+  powered: boolean;
+  quiet: boolean;
   clip: number;
   interact: (name: string) => void;
   paused?: boolean;
@@ -653,7 +661,14 @@ function build(scene: T.Scene, data: StageData) {
       hit.push(proxy);
     }
     if (data.gifts.length >= 15) {
-      const f = group(table, 3.42, 0.02, -1.85);
+      // Keep the fountain between the two hands on the right at the starting angle.
+      const x =
+        data.gifts.length < platinumAt
+          ? 3.42
+          : data.look.avatar === 4
+            ? 2.64
+            : 3.12;
+      const f = group(table, x, 0.02, -1.85);
       for (let i = 0; i < 3; i++) {
         const h = 0.28 + i * 0.59,
           w = 0.67 - i * 0.167;
@@ -739,6 +754,7 @@ export function mount(
   engine: { current: T.WebGLRenderer | null },
   paused: { current: boolean | undefined },
   live: { current: StageData },
+  display: { current: HTMLDivElement | null },
 ) {
   let renderer: T.WebGLRenderer;
   try {
@@ -988,6 +1004,9 @@ export function mount(
         live.current.clip,
         live.current.watching,
         interaction.tvProgress(),
+        display.current,
+        canvas.clientWidth,
+        canvas.clientHeight,
       );
       if (glow) {
         const pulse =

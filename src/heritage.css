@@ -287,6 +287,51 @@ h1 {
 .controls {
   gap: 6px;
 }
+.platinum-cup {
+  color: #42566a;
+  fill: #d6e5ed;
+  filter: drop-shadow(0 1px 1px #47739342);
+}
+.panel .level {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.level > svg:last-child {
+  width: 19px;
+}
+.panel .line.platinum {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #32445a;
+  background: linear-gradient(
+    120deg,
+    #becdd8,
+    #fdffff 35%,
+    #dae6f1 60%,
+    #f9fdff 80%,
+    #c4d2de
+  );
+  border: 1px solid #9caeba;
+  padding: 12px;
+  text-align: center;
+}
+.platinum svg {
+  flex-shrink: 0;
+}
+.platinum .platinum-cup {
+  width: 31px;
+  height: 31px;
+}
+.platinum small {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  margin-top: 4px;
+}
 .milestone {
   color: var(--clay);
   font-size: 14px;
@@ -887,7 +932,11 @@ main:not(.inside, .touring) .stage.world {
   animation: fade-in 0.22s ease both;
 }
 main:not(.inside, .touring):has(.stage.flat) .scenery {
-  background: url(/wide-3d.webp) center/100% 100% no-repeat;
+  background: var(--family-wide, url(/wide-3d.webp)) center/100% 100% no-repeat;
+}
+main:has(.stage.flat.platinum-family) .scenery {
+  --family-wide: url(/wide-platinum.webp);
+  --family-phone: url(/flat-platinum.webp);
 }
 main:not(.inside, .touring) .stage.flat {
   left: 33.7%;
@@ -899,7 +948,8 @@ main:not(.inside, .touring) .stage.flat :is(.table, .burn) {
 }
 @media (max-aspect-ratio: 11/10) {
   main:not(.inside, .touring):has(.stage.flat) .scenery {
-    background: url(/flat-3d.webp) center/100% 100% no-repeat;
+    background: var(--family-phone, url(/flat-3d.webp)) center/100% 100%
+      no-repeat;
     height: var(--land);
   }
   main:not(.inside, .touring) .stage.flat {

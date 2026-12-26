@@ -57,53 +57,86 @@ try {
     await panel.locator(".tv-program strong").innerText(),
     C.television[0].name,
   );
-  // Intercept the native link to check the exact destination without playing external media.
-  await watch.evaluate((el) =>
-    el.addEventListener("click", (e) => {
-      e.preventDefault();
-      window.chosenClip = el.href;
-    }),
-  );
-  await action(154, 354, "tvWatch");
-  assert.equal(
-    await page.evaluate(() => window.chosenClip),
-    await watch.getAttribute("href"),
-  );
-  for (const [index, show] of C.television.entries()) {
-    if (index) await panel.getByLabel(C.ui.nextChannel).click();
-    assert.equal(
-      await panel.locator(".tv-program strong").innerText(),
-      show.name,
-    );
-    for (const [k, clip] of show.clips.entries()) {
-      if (k) await panel.getByText(C.ui.switchClip).click();
-      const link = "https://www.youtube.com/watch?v=" + clip.id;
-      assert.equal(await watch.getAttribute("href"), link);
-
-      assert.equal(await watch.getAttribute("target"), "_blank");
-      assert.equal(
-        await panel.locator(".tv-program small").innerText(),
-        clip.title,
-      );
-      await page.waitForFunction(
-        (id) =>
-          performance
-            .getEntriesByType("resource")
-            .some((e) => e.name.includes("ytimg.com/vi/" + id + "/")),
-        clip.id,
-      );
-    }
+  assert.equal(await page.locator("iframe").count(), 0);
+  assert.equal(C.television.length, 6);
+  const ids = C.television.flatMap((s) => s.clips.map((c) => c.id));
+  assert.equal(new Set(ids).size, ids.length);
+  for (const show of C.television) {
+    assert(show.clips.length > 10);
+    assert(show.clips.every((c) => c.title && /^[\w-]{11}$/.test(c.id)));
   }
-  assert(
-    !network.some(
-      (url) => url.includes("youtube.com/") || url.includes("googlevideo.com/"),
-    ),
+  const screen = page.locator(".tv-player iframe");
+  const verifyClip = async (channel, clip) => {
+    const id = C.television[channel].clips[clip].id;
+    await page.waitForSelector('iframe[src*="/embed/' + id + '"]');
+    assert.equal(await screen.count(), 1);
+    const url = new URL(await screen.getAttribute("src"));
+    assert.equal(url.origin, "https://www.youtube-nocookie.com");
+    assert.equal(url.searchParams.get("playsinline"), "1");
+    assert.equal(url.searchParams.get("origin"), origin);
+    assert.equal(
+      await panel.locator(".tv-program small").innerText(),
+      C.television[channel].clips[clip].title,
+    );
+    assert.equal(page.context().pages().length, 1);
+  };
+  await action(154, 354, "tvWatch");
+  await verifyClip(0, 0);
+  const first = await screen.elementHandle();
+  const frame = await first.contentFrame();
+  const currentTime = () =>
+    frame.evaluate(() =>
+      document.querySelector("#movie_player").getCurrentTime(),
+    );
+  await frame.waitForFunction(
+    () => document.querySelector("#movie_player")?.getCurrentTime?.() > 0.3,
+    null,
+    { timeout: 18000 },
   );
-  await panel.getByLabel(C.ui.nextChannel).click();
+  const started = await currentTime();
   assert.equal(
-    await panel.locator(".tv-program strong").innerText(),
-    C.television[0].name,
+    await frame.evaluate(() =>
+      document.querySelector("#movie_player").isMuted(),
+    ),
+    true,
   );
+  await panel.locator(".tv-back").tap();
+  await page.waitForTimeout(1500);
+  assert((await screen.boundingBox()).width < 80);
+  assert((await currentTime()) > started);
+  await page.getByLabel(C.ui.unmute, { exact: true }).click();
+  await frame.waitForFunction(
+    () => !document.querySelector("#movie_player").isMuted(),
+    null,
+    { timeout: 5000 },
+  );
+  await page.locator(".cta .gold").tap();
+  await page.waitForTimeout(1100);
+  assert((await screen.boundingBox()).width > 75);
+  const inEditor = await currentTime();
+  await page.getByLabel(C.ui.close, { exact: true }).first().click();
+  await page.waitForTimeout(1500);
+  await page.touchscreen.tap(44, 285);
+  await panel.waitFor();
+  await page.waitForTimeout(1400);
+  assert((await currentTime()) > inEditor);
+  assert.equal(
+    await screen.evaluate((f, initial) => f === initial, first),
+    true,
+  );
+  assert((await screen.boundingBox()).width > 235);
+  await action(346, 268, "tvNext");
+  await verifyClip(1, 0);
+  await action(346, 338, "tvPrev");
+  await verifyClip(0, 0);
+  await panel.getByLabel(C.ui.prevClip).tap();
+  await verifyClip(0, 11);
+  await panel.getByText(C.ui.switchClip).tap();
+  await verifyClip(0, 0);
+  await panel.getByLabel(C.ui.tvStop).tap();
+  await screen.waitFor({ state: "detached" });
+  await watch.waitFor();
+  await page.waitForTimeout(1100);
   await page.mouse.move(256, 360);
   await page.mouse.down();
   await page.mouse.move(115, 362, { steps: 8 });
@@ -114,15 +147,20 @@ try {
   );
   await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
-  await page.getByLabel(C.ui.unmute, { exact: true }).waitFor();
-  await page.getByLabel(C.ui.unmute, { exact: true }).click();
-  await page.getByLabel(C.ui.mute, { exact: true }).waitFor();
   await page.goto(origin + "/?2d", { waitUntil: "networkidle" });
-  await page.locator(".flat-tv").click();
-  await panel.getByText(C.ui.exitTour, { exact: true }).click();
+  await page.locator(".flat-tv").tap();
+  await panel.locator(".tv-static").tap();
+  await verifyClip(0, 0);
+  await panel.locator(".tv-back").tap();
+  await page.locator(".flat-radio").tap();
+  await screen.waitFor({ state: "detached" });
   assert.deepEqual(errors, []);
   console.log(
-    "TV, 12 external destinations, thumbnail loading, autoplay, mute and 2D passed",
+    "TV passed on " +
+      origin +
+      ": " +
+      ids.length +
+      " distinct IDs, playback, zoom, gifts, mute, knobs, power, swipes, 2D and radio handover",
   );
 } finally {
   await browser.close();

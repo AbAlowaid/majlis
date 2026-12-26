@@ -1,6 +1,6 @@
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { config } from "../config";
+import { config, platinumAt } from "../config";
 import {
   fabric,
   workshop,
@@ -636,7 +636,7 @@ export function courtyard(
   for (const s of [-1, 1]) sofa(8.5 * s, 0.55, (-pi / 2) * s, 3);
   sofa(0, 9.7, pi, 4);
   shadow(root, 0, 1.1, 11.7, 8.86, 0.086);
-  const family = relatives(root, b, host, entrance);
+  const family = relatives(root, b, host, entrance, count >= platinumAt);
   // A wooden CRT on splayed legs. Keep the speaker and tuning controls on
   // the case, so they still read from the side when circling the family.
   const consoleTable = group(root, -6.39, 0.09, -3.05);
@@ -900,13 +900,17 @@ export function courtyard(
       clip: number,
       watching: boolean,
       progress: number,
+      display: HTMLDivElement | null,
+      width: number,
+      height: number,
     ) {
       // Cut away the foreground coffee service as the camera passes it.
       tray.visible = progress < 0.69;
       tvBox.visible = !watching;
       for (const key of keys) key.visible = watching;
-      controller.broadcast(channel, clip, watching);
-      controller.focus(camera, progress);
+      controller.broadcast(channel, clip, watching && !display);
+      controller.focus(camera, progress, !!display);
+      if (display) controller.project(camera, display, width, height);
       const angle = -channel * ((2 * pi) / config.television.length);
       dialTV.rotation.z += (angle - dialTV.rotation.z) * (reduced ? 1 : 0.35);
       lowerDial.rotation.z = -dialTV.rotation.z;

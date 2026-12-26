@@ -248,7 +248,7 @@ async function route(req: Request, env: Env) {
         "referrer-policy": "no-referrer",
         "x-content-type-options": "nosniff",
         "content-security-policy":
-          "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; img-src 'self' https: blob: data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+          "default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com; connect-src 'self' https://challenges.cloudflare.com; img-src 'self' https: blob: data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
       },
     });
   }
