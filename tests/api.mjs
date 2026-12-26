@@ -1,0 +1,193 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { unstable_dev } from "wrangler";
+import { config } from "../config.ts";
+
+let app, origin;
+const admin = randomUUID(),
+  directory = ".wrangler/test-" + randomUUID();
+before(async () => {
+  execFileSync(
+    process.execPath,
+    [
+      "node_modules/wrangler/bin/wrangler.js",
+      "d1",
+      "execute",
+      "majlis",
+      "--local",
+      "--file=schema.sql",
+      "--persist-to",
+      directory,
+    ],
+    { stdio: "pipe" },
+  );
+  app = await unstable_dev("worker/index.ts", {
+    config: "wrangler.jsonc",
+    local: true,
+    port: 0,
+    inspectorPort: 0,
+    persist: true,
+    persistTo: directory,
+    logLevel: "error",
+    vars: { LOCAL_PREVIEW: "1", ADMIN_PASSWORD: admin },
+    experimental: { disableExperimentalWarning: true, watch: false },
+  });
+  origin = "http://127.0.0.1:" + app.port;
+});
+after(async () => {
+  await app?.stop();
+});
+async function request(path, body, key = "", status = 200) {
+  const r = await fetch(origin + "/api/" + path, {
+    method: body ? "POST" : "GET",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: "Bearer " + key,
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await r.json();
+  assert.equal(
+    r.status,
+    status,
+    path + " " + r.status + " " + (data.error || ""),
+  );
+  return data;
+}
+const look = { name: "محمد", avatar: 0, outfit: 1, hair: 2 };
+const gift = {
+  sender: "خالد",
+  message: "رسالة محجوبة",
+  city: 2,
+  perfume: 2,
+  bottle: 3,
+  card: 0,
+  ribbon: 1,
+  extra: 2,
+};
+function schedule(day) {
+  return request(
+    "admin",
+    {
+      action: "save",
+      ramadan: day,
+      eid: day,
+      code: "LOCAL",
+      expires: "2099-12-01",
+    },
+    admin,
+  );
+}
+test("server lock, sender attribution, moderation, owner rights and actual schedule change", async () => {
+  await schedule("2099-02-08");
+  const { id, secret } = await request("create", look);
+  const { claim } = await request("send/" + id, gift);
+  const next = await request("create", { ...look, claim });
+  for (const auth of ["", secret, next.secret]) {
+    const data = await request(
+      "room/" + id + "?preview=1&now=9999999999999",
+      undefined,
+      auth,
+    );
+    assert.equal(data.open, false);
+    assert.equal(data.gifts[0].sender, gift.sender);
+    assert.deepEqual(Object.keys(data.gifts[0]).sort(), [
+      "card",
+      "city",
+      "extra",
+      "id",
+      "opened",
+      "ribbon",
+      "sender",
+    ]);
+    assert.ok(!JSON.stringify(data).includes(gift.message));
+  }
+  const gid = (await request("room/" + id)).gifts[0].id;
+  await request("open/" + id, { gift: gid }, secret, 403);
+  await request("remove/" + id, { gift: gid }, next.secret, 403);
+  await request("delete/" + id, {}, "", 403);
+  await request("admin", {}, "wrong", 403);
+  await request("report/" + id, { gift: gid });
+  const locked = await request("admin", {}, admin);
+  assert.equal(locked.reports[0].message, undefined);
+  assert.deepEqual(locked.top, []);
+  assert.equal(locked.counts.conversions, 1);
+  await schedule("2020-02-08");
+  const reader = await request("room/" + id, undefined, secret);
+  assert.equal(reader.discount, "LOCAL");
+  assert.equal(reader.gifts[0].perfume, 2);
+  assert.equal(reader.gifts[0].message, gift.message);
+  assert.equal(reader.gifts[0].reply, next.id);
+  assert.equal((await request("room/" + id)).gifts[0].message, undefined);
+  await request("open/" + id, { gift: gid }, secret);
+  assert.equal((await request("room/" + id)).gifts[0].opened, 1);
+  const html = await (await fetch(origin + "/m/" + id)).text();
+  assert.match(html, /مجلس محمد/);
+  assert.match(html, /noindex/);
+  assert.ok(!html.includes(secret));
+  const image = await fetch(origin + "/og/" + id + ".png");
+  assert.equal(image.headers.get("content-type"), "image/png");
+  await request("remove/" + id, { gift: gid }, secret);
+  assert.equal((await request("admin", {}, admin)).reports.length, 0);
+  await request("delete/" + id, {}, secret);
+  await request("room/" + id, undefined, "", 404);
+});
+test("invalid text, unknown choices and excessive requests", async () => {
+  const { id } = await request("create", look);
+  for (const bad of [
+    { message: "<script>alert(1)</script>" },
+    { message: "x".repeat(281) },
+    { sender: "كلب" },
+    { perfume: 99 },
+    { city: -1 },
+  ])
+    await request("send/" + id, { ...gift, ...bad }, "", 400);
+  for (let n = 0; n < 4; n++) await request("send/" + id, gift);
+  await request("send/" + id, gift, "", 429);
+});
+test("production mode rejects demo unlock and fails closed without Turnstile", async () => {
+  const prod = await unstable_dev("worker/index.ts", {
+    config: "wrangler.jsonc",
+    local: true,
+    port: 0,
+    inspectorPort: 0,
+    persist: true,
+    persistTo: directory,
+    logLevel: "error",
+    vars: { LOCAL_PREVIEW: "0", ADMIN_PASSWORD: admin },
+    experimental: { disableExperimentalWarning: true, watch: false },
+  });
+  try {
+    const url = "http://127.0.0.1:" + prod.port;
+    await schedule("2099-02-08");
+    const trial = await fetch(url + "/demo");
+    assert.equal(trial.status, 404);
+    const r = await (await fetch(url + "/api/home?preview=1")).json();
+    assert.equal(r.local, false);
+    assert.equal(r.open, false);
+    assert.ok(r.gifts.every((g) => !("message" in g) && !("perfume" in g)));
+    const post = await fetch(url + "/api/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(look),
+    });
+    assert.equal(post.status, 403);
+  } finally {
+    await prod.stop();
+  }
+});
+test("every perfume redirects to its own product and source", async () => {
+  for (const [i, item] of config.perfumes.entries())
+    for (const point of ["sent", "open", "catalog"]) {
+      const res = await fetch(origin + "/go/" + i + "/" + point, {
+        redirect: "manual",
+      });
+      const dest = new URL(res.headers.get("location"));
+      assert.equal(dest.searchParams.get("utm_medium"), point);
+      assert.equal(dest.searchParams.get("utm_content"), item.name);
+      assert.equal(dest.pathname, new URL(item.url).pathname);
+      assert.equal(dest.origin, new URL(item.url).origin);
+    }
+});

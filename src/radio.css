@@ -1,0 +1,74 @@
+.recitation,
+.flat-radio {
+  position: absolute;
+  top: max(79px, calc(env(safe-area-inset-top) + 62px));
+  left: 2.5%;
+  z-index: 5;
+}
+.recitation {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 5px;
+  background: var(--paper);
+  box-shadow: 0 3px 11px #5f2d1530;
+  border: 1px solid #dfc29b;
+  border-radius: 32px;
+  animation: arrive 0.2s var(--ease);
+}
+.recitation button {
+  color: var(--teal);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.recitation .listen {
+  background: var(--teal);
+  color: white;
+}
+.recitation button:last-child {
+  color: var(--muted);
+}
+.recitation div {
+  line-height: 1.45;
+  min-width: 106px;
+  white-space: nowrap;
+  text-align: right;
+  padding-inline: 6px;
+}
+.recitation b,
+.recitation small {
+  display: block;
+  font-size: 14px;
+}
+.recitation small {
+  color: var(--muted);
+  font-size: 12px;
+}
+.recitation ~ .flat-radio {
+  display: none;
+}
+@media (max-aspect-ratio: 11/10) {
+  .recitation {
+    left: 50%;
+    translate: -50% 0;
+    top: max(62px, calc(env(safe-area-inset-top) + 51px));
+  }
+  .recitation ~ .welcome {
+    top: max(120px, calc(var(--land) * 0.24));
+  }
+  .flat-radio {
+    top: 66px;
+    left: 4%;
+  }
+}
+.touring .recitation {
+  left: 50%;
+  translate: -50% 0;
+  top: max(69px, calc(env(safe-area-inset-top) + 57px));
+}
+@media (max-height: 655px) and (orientation: portrait) {
+  main:not(.touring) .recitation {
+    top: calc(var(--land) - 70px);
+  }
+}

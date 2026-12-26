@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+*.log
+qa/
+.vercel/
+.env*
+!.env.example
+*.tsbuildinfo

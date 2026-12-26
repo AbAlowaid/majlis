@@ -1,0 +1,38 @@
+{
+  "name": "majlis",
+  "version": "1.0.0",
+  "description": "مجلس جزل | هدايا جزل الافتراضية",
+  "scripts": {
+    "test": "node --test tests/api.mjs",
+    "build": "tsc && tsc -p worker && vite build",
+    "dev": "npm run build && npm run db && wrangler dev --local --port 8787",
+    "db": "wrangler d1 execute majlis --local --file=schema.sql",
+    "deploy": "npm run build && wrangler deploy",
+    "test:mobile": "node tests/mobile.mjs",
+    "preview:share": "npm run build && node preview/serve.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "@fontsource-variable/noto-sans-arabic": "^6.0.0",
+    "@fontsource/amiri": "^6.0.0",
+    "@resvg/resvg-wasm": "^2.6.2",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "suncalc": "^1.9.0",
+    "three": "^0.188.0"
+  },
+  "private": true,
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/suncalc": "^1.9.2",
+    "@types/three": "^0.188.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "wrangler": "^4.177.0"
+  }
+}

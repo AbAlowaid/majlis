@@ -1,0 +1,835 @@
+import * as T from "three";
+import { config } from "../config";
+import {
+  fabric,
+  workshop,
+  group,
+  honey,
+  red,
+  teal,
+  wood,
+  ivory,
+  pi,
+  type Tools,
+  type Point,
+} from "./craft";
+import { relatives } from "./family";
+import { texture } from "./art";
+// Woven diamonds and stepped bands, used on the central carpet and back cushions.
+function textile(style: number) {
+  const map = new T.CanvasTexture(
+    texture(512, 512, (c) => {
+      c.fillStyle = ["#6d1824", "#2a4142", "#9a4429"][style];
+      c.fillRect(0, 0, 512, 512);
+      const gold = "#db8d4f",
+        ivory = "#fec489",
+        dark = "#291421";
+      function diamond(x: number, y: number, d: number, color: string) {
+        c.beginPath();
+        c.moveTo(x - d, y);
+        c.lineTo(x, y - d);
+        c.lineTo(x + d, y);
+        c.lineTo(x, y + d);
+        c.closePath();
+        c.fillStyle = color;
+        c.fill();
+      }
+      for (let side = 0; side < 4; side++) {
+        c.translate(512, 0);
+        c.rotate(Math.PI / 2);
+        for (const y of [5, 10, 47, 51, 66, 70]) {
+          c.fillStyle = y === 51 ? dark : gold;
+          c.fillRect(y, y, 512 - 2 * y, 2);
+        }
+        for (let j = 0; j < 13; j++) {
+          diamond(42 + j * 36, 29, 16, dark);
+          diamond(42 + j * 36, 29, 10, ivory);
+          diamond(42 + j * 36, 29, 6, "#97372a");
+        }
+        for (let i = 0; i < 6; i++)
+          diamond(88 + i * 12, 88 + i * 12, 7, i % 2 ? gold : dark);
+      }
+      for (let i = 0; i < 8; i++) {
+        c.save();
+        c.translate(256, 256);
+        c.rotate((i * Math.PI) / 4);
+        diamond(0, 110, 55, gold);
+        diamond(0, 110, 48, dark);
+        diamond(0, 110, 31, ivory);
+        diamond(0, 110, 20, "#842831");
+        c.restore();
+      }
+      for (const [i, d] of [83, 76, 59, 48, 34, 16].entries())
+        diamond(256, 256, d, [dark, ivory, dark, gold, "#802328", ivory][i]);
+      for (let y = 0; y < 512; y += 3) {
+        c.fillStyle = "#00000024";
+        c.fillRect(0, y, 512, 1);
+      }
+      const g = c.createRadialGradient(250, 175, 65, 256, 256, 360);
+      g.addColorStop(0, "#ffd8890a");
+      g.addColorStop(1, "#1c071393");
+      c.fillStyle = g;
+      c.fillRect(0, 0, 512, 512);
+    }),
+  );
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 4;
+  return new T.MeshLambertMaterial({ map });
+}
+
+// Folded date leaves with separate leaflets on both sides of the spine.
+function palmFronds() {
+  const v: number[] = [],
+    colors: number[] = [];
+  for (let j = 0; j < 16; j++) {
+    const a = j * 2.4,
+      l = 3.5 + (j % 5) * 0.43,
+      arch = 2.4 + (j % 3) * 0.29,
+      droop = 1.2 + j * 0.262;
+    const point = (s: number, w = 0) => [
+      s * l * Math.cos(a) + w * Math.sin(a),
+      s * arch * 1.65 - s * s * droop - 0.52 * Math.abs(w),
+      s * l * Math.sin(a) - w * Math.cos(a),
+    ];
+    for (let n = 0; n < 16; n++) {
+      const s = n / 16,
+        width = 0.58 * Math.sin(pi * (s + 0.03)) ** 0.55;
+      for (const side of [-1, 1]) {
+        v.push(
+          ...point(s),
+          ...point(s + 0.074),
+          ...point(s + 0.18, width * side),
+        );
+        const tint = new T.Color(
+          ["#648237", "#73933d", "#96a84b", "#507333", "#839b41"][
+            (j + (n % 3)) % 5
+          ],
+        );
+        colors.push(
+          ...tint.toArray(),
+          ...tint.toArray(),
+          ...tint.multiplyScalar(1.22).toArray(),
+        );
+      }
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(v, 3));
+  g.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+  g.computeVertexNormals();
+  return g;
+}
+function house(b: Tools, root: T.Group, night: boolean) {
+  const { put, box, rod, ball, line, target, shadow } = b;
+  let seed = 29;
+  function rnd() {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return seed / 4294967296;
+  }
+  const mud = fabric(512, (c) => {
+    c.fillStyle = "#e9af70";
+    c.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 15500; i++) {
+      c.fillStyle = i % 2 ? "#fff3c530" : "#85441b20";
+      c.fillRect(rnd() * 512, rnd() * 512, 1 + rnd() * 3, 1 + rnd() * 2);
+    }
+    for (let j = 0; j < 9; j++) {
+      c.fillStyle = "#b06c2912";
+      c.fillRect(0, j * 64, 512, 2);
+      c.fillStyle = "#ffecc61c";
+      c.fillRect(0, j * 64 + 2, 512, 2);
+    }
+  });
+  const leaf = palmFronds(),
+    leafMaterial = new T.MeshLambertMaterial({
+      vertexColors: true,
+      side: T.DoubleSide,
+    });
+  const trees: T.Group[] = [];
+  const crownPosition = new T.Vector3();
+  function palm(parent: T.Object3D, x: number, z: number, h: number) {
+    const o = group(parent);
+    o.userData.crown = new T.Vector3(x, h, z);
+    trees.push(o);
+    for (let i = 0; i < 13; i++) {
+      const y = ((i + 0.5) * h) / 13;
+      put(
+        o,
+        "pot",
+        i % 2 ? "#98633a" : "#8a542d",
+        x + y * y * 0.006,
+        y,
+        z,
+        0.605 - i * 0.016,
+        h / 12,
+        0.6 - i * 0.016,
+        pi,
+      );
+      put(
+        o,
+        "rod",
+        "#ba8550",
+        x + y * y * 0.006,
+        y + 0.022 * h,
+        z,
+        0.55 - i * 0.014,
+        0.08,
+        0.55 - i * 0.014,
+      );
+    }
+    const crown = x + h * h * 0.006;
+    put(o, leaf, leafMaterial, crown, h, z, 1.13, 1, 1.13, 0, x);
+    for (let i = 0; i < 5; i++) {
+      const a = 2.4 * i;
+      ball(
+        o,
+        i % 2 ? "#b55a1e" : "#ee9a2a",
+        crown + 0.64 * Math.sin(a),
+        h - 0.67,
+        z + 0.64 * Math.cos(a),
+        0.23,
+        0.59,
+        0.235,
+      );
+    }
+    shadow(o, x, z, 3.7, 3.7);
+  }
+  function jar(o: T.Object3D, x: number, z: number, s: number) {
+    const c = "#b95d37";
+    ball(o, c, x, 0.75 * s, z, s * 0.62, s * 0.79, s * 0.62);
+    put(o, "rod", c, x, s * 1.34, z, s * 0.33, s * 0.61, s * 0.33);
+    put(
+      o,
+      "ring",
+      "#94421f",
+      x,
+      s * 1.625,
+      z,
+      s * 0.367,
+      s * 0.367,
+      0.6 * s,
+      pi / 2,
+    );
+    put(o, "rod", "#5b321e", x, 1.634 * s, z, s * 0.31, 0.015, s * 0.31);
+    for (const k of [0.81, 0.95])
+      put(o, "rod", ivory, x, s * k, z, s * 0.625, 0.041 * s, s * 0.625);
+    shadow(o, x, z, 2 * s, 2 * s);
+  }
+  const goldLamp = new T.MeshBasicMaterial({
+    color: night ? "#fffad9" : "#ffda8a",
+  });
+  const walls: T.Group[] = [];
+  const gate: T.Group[] = [];
+  for (let i = 0; i < 4; i++) {
+    const o = group(root);
+    o.rotation.y = (i * pi) / 2;
+    walls.push(o);
+    const front = i === 0,
+      back = i === 2;
+    const z = -13,
+      H = front ? 8.75 : back ? 3.6 : 6.22;
+    function wall(x: number, w: number, h: number, y = 0) {
+      box(o, mud, x, y + h / 2, z, w, h, 1.1);
+      box(o, "#cb8044", x, y + h - 0.51, z + 0.54, w, 0.19, 0.2);
+      box(o, ivory, x, y + h, z, w + 0.012, 0.24, 1.28);
+      const steps = Math.max(2, Math.floor(w / 2.2));
+      for (let j = 0; j < steps; j++) {
+        const px = x + ((j + 0.5) / steps - 0.5) * w;
+        for (let k = 0; k < 3; k++)
+          box(
+            o,
+            ivory,
+            px,
+            y + h + 0.23 + 0.239 * k,
+            z,
+            1.16 - k * 0.29,
+            0.255,
+            0.8,
+          );
+        for (const s of [-1, 1])
+          put(
+            o,
+            "flag",
+            "#6c381e",
+            px + s * 0.37,
+            y + h - 1.12,
+            z + 0.566,
+            0.303,
+            0.045,
+            0.303,
+            -pi / 2,
+            pi,
+          );
+        rod(
+          o,
+          wood,
+          [px, y + h - 1.91, z + 0.46],
+          [px, y + h - 1.91, z + 1.04],
+          0.106,
+        );
+      }
+    }
+    if (front) {
+      for (const s of [-1, 1]) {
+        wall(s * 8.15, 11.7, H);
+        box(o, ivory, 2.49 * s, 3.43, z + 0.674, 0.44, 6.86, 0.34);
+        box(o, "#843a1e", 2.29 * s, 3.3, z + 0.746, 0.218, 6.6, 0.35);
+        const hinge = group(o, 2.23 * s, 0, z + 0.77);
+        gate.push(hinge);
+        for (let j = 0; j < 7; j++)
+          box(
+            hinge,
+            j % 2 ? "#16746d" : "#146861",
+            -s * (0.16 + j * 0.316),
+            3.26,
+            0,
+            0.316,
+            6.52,
+            0.21,
+          );
+        for (let j = 0; j <= 5; j++) {
+          const y = 0.23 + j * 1.209;
+          box(hinge, "#073f3c", -s * 1.115, y, 0.146, 2.19, 0.196, 0.142);
+          for (let k = 0; k < 6; k++)
+            ball(hinge, honey, -s * (0.21 + k * 0.35), y, 0.225, 0.05);
+          if (j === 5) break;
+          for (let k = 0; k < 2; k++) {
+            const x = -s * (0.54 + k * 1.09);
+            for (const a of [0, pi / 4])
+              box(
+                hinge,
+                k % 2 ? "#9e402a" : "#a34224",
+                x,
+                y + 0.61,
+                0.122,
+                0.594,
+                0.594,
+                0.052,
+                0,
+                a,
+              );
+            for (let t = 0; t < 8; t++)
+              box(
+                hinge,
+                t % 2 ? honey : ivory,
+                x + 0.233 * Math.sin((t * pi) / 4),
+                y + 0.61 + 0.233 * Math.cos((t * pi) / 4),
+                0.174,
+                0.086,
+                0.296,
+                0.04,
+                0,
+                (-t * pi) / 4,
+              );
+            ball(hinge, honey, x, y + 0.61, 0.217, 0.109);
+          }
+        }
+        put(hinge, "ring", honey, -s * 1.84, 2.87, 0.262, 0.215, 0.264, 0.34);
+        ball(hinge, honey, -s * 1.84, 3.132, 0.254, 0.109);
+        target(hinge, "door", -s * 1.1, 3.25, 0, 2.2, 6.5, 0.38);
+        jar(o, 3.64 * s, -10.97, 1.52);
+        jar(o, 4.86 * s, -10.65, 1.04);
+      }
+      target(o, "door", 0, 3.28, -12.14, 4.66, 6.55, 0.41);
+      wall(0, 4.6, 3.86, 6.59);
+      box(o, wood, 0, 6.59, z + 0.699, 5.13, 0.28, 0.85);
+      box(o, ivory, 0, 6.96, z + 0.704, 5.7, 0.36, 0.82);
+      for (let t = -3; t <= 3; t++)
+        box(
+          o,
+          t % 2 ? teal : red,
+          t * 0.645,
+          7.62,
+          z + 0.58,
+          0.415,
+          0.415,
+          0.12,
+          0,
+          pi / 4,
+        );
+      box(o, "#df9956", 0, 0.06, -12.42, 5.18, 0.15, 2.4);
+    } else wall(0, 27, H);
+    for (const s of [-1, 1]) {
+      if (!back) {
+        const x = s * 6.41,
+          y = front ? 4.415 : 2.7;
+        box(o, ivory, x, y, z + 0.64, 3.05, 3.45, 0.28);
+        box(o, wood, x, y, z + 0.837, 2.76, 3.14, 0.23);
+        box(o, "#4e291e", x, y, z + 0.963, 2.45, 2.81, 0.09);
+        for (let k = -3; k <= 3; k++)
+          box(o, "#b36738", x + k * 0.357, y, z + 1.067, 0.1, 2.82, 0.14);
+        for (let k = -1; k <= 1; k++)
+          box(o, "#8e4827", x, y + k * 0.79, z + 1.16, 2.75, 0.16, 0.16);
+        box(o, wood, x, y - 1.712, z + 1.04, 3.32, 0.24, 0.96);
+        for (const d of [-1, 1]) {
+          box(
+            o,
+            "#995533",
+            x + d * 1.991,
+            y,
+            z + 0.985,
+            1.03,
+            3.03,
+            0.19,
+            -d * 0.31,
+          );
+          for (const m of [-1, 1])
+            box(
+              o,
+              wood,
+              x + d * 1.991,
+              y + 0.91 * m,
+              z + 1.081,
+              1.07,
+              0.18,
+              0.13,
+              -d * 0.31,
+            );
+        }
+      }
+      if (front || back)
+        palm(o, (front ? 8.85 : 9.54) * s, -9, front ? 10.77 + 1.09 * s : 8.41);
+      if (i === 1 || back) {
+        jar(o, s * 3.4, -10, 1.47);
+        jar(o, s * 4.65, -10.25, 0.83);
+      }
+    }
+    if (!back) {
+      const height = front ? 9.27 : 6.86;
+      function pt(t: number): Point {
+        return [t * 10.4, height - 2.39 + 2.39 * t * t, -8.85];
+      }
+      for (let j = 0; j < 24; j++) {
+        const t = j / 12 - 1,
+          [x, y, z1] = pt(t + 0.0416);
+        rod(o, wood, pt(t), pt(t + 1 / 12), 0.037);
+        put(
+          o,
+          "flag",
+          [red, teal, honey, "#18756c", "#d36733"][j % 5],
+          x,
+          y - 0.355,
+          z1,
+          0.563,
+          0.065,
+          0.66,
+          pi / 2,
+          0,
+          -t * 0.45,
+        );
+        if (j % 2 === 0)
+          ball(o, goldLamp, x + 0.416, y - 0.1, z1 + 0.11, 0.093);
+      }
+    }
+  }
+  for (let i = 0; i < 28; i++) {
+    const a = (2 * pi * i) / 28,
+      h = rnd() * 5 + 4;
+    put(
+      root,
+      "soft",
+      i % 2 ? "#cf8b4d" : "#d9ab71",
+      Math.cos(a) * 31,
+      h / 2,
+      Math.sin(a) * 31,
+      7,
+      h,
+      7,
+      0,
+      a,
+    );
+  }
+  palm(root, 3, -23, 10.9);
+  palm(root, -3.1, -19.4, 8.52);
+  // A shaded lane, seen through the hinged doors and from the high camera.
+  for (const s of [-1, 1]) {
+    box(root, mud, s * 6, 2.2, -19, 4.8, 4.4, 10.2);
+    box(root, ivory, s * 6, 4.44, -19, 4.89, 0.22, 10.38);
+    for (let j = 0; j < 4; j++) {
+      box(root, wood, 3.58 * s, 2.6, -15.65 - j * 2.08, 0.25, 1.5, 1.15);
+      box(root, teal, 3.43 * s, 2.6, -15.65 - j * 2.08, 0.05, 1.31, 0.99);
+    }
+  }
+  box(root, mud, 0, 3.22, -25.68, 11.6, 6.44, 0.96);
+  box(root, ivory, 0, 6.48, -25.68, 11.68, 0.22, 1.18);
+  box(root, ivory, 0, 1.98, -25.1, 3.41, 4.18, 0.23);
+  box(root, teal, 0, 1.9, -24.94, 2.95, 3.8, 0.16);
+  for (let j = -2; j < 3; j++)
+    box(root, wood, 0, 2 + j * 0.675, -24.81, 2.9, 0.09, 0.078);
+  jar(root, -1.8, -17, 1.3);
+  jar(root, 1.6, -20, 0.85);
+  for (let j = -3; j <= 3; j++)
+    put(
+      root,
+      "flag",
+      "#67351e",
+      j,
+      5.41,
+      -25.18,
+      0.32,
+      0.058,
+      0.32,
+      -pi / 2,
+      pi,
+    );
+
+  for (let j = 0; j < 12; j++) {
+    const a = (j * pi) / 6;
+    for (let i = -1; i <= 1; i++)
+      ball(
+        root,
+        "#fff4d9",
+        Math.cos(a) * 43 + i * 2,
+        13.5 + Math.sin(j * 13) * 5 - (i ? 1 : 0),
+        Math.sin(a) * 43,
+        2.8,
+        i ? 1 : 2.2,
+        2.67,
+      );
+  }
+  let door = false,
+    angle = 0;
+  return {
+    toggle() {
+      door = !door;
+    },
+    update(camera: T.Camera, dt: number, reduced: boolean) {
+      for (let i = 0; i < walls.length; i++) {
+        const a = (i * pi) / 2;
+        walls[i].visible =
+          camera.position.z * Math.cos(a) + camera.position.x * Math.sin(a) >
+            -7.58 || camera.position.y > 16.5;
+      }
+      // Cut away foreground palms when the orbit passes under their leaves.
+      for (const tree of trees) {
+        tree.updateWorldMatrix(true, false);
+        crownPosition.copy(tree.userData.crown).applyMatrix4(tree.matrixWorld);
+        tree.visible = crownPosition.distanceToSquared(camera.position) > 105;
+      }
+      angle +=
+        ((door ? 1.48 : 0) - angle) * (reduced ? 1 : 1 - Math.exp(-dt * 5));
+      gate.forEach((g, i) => (g.rotation.y = i ? angle : -angle));
+    },
+  };
+}
+
+export function courtyard(
+  scene: T.Scene,
+  night: boolean,
+  count: number,
+  hit: T.Mesh[],
+  host: boolean,
+  entrance: boolean,
+) {
+  const b = workshop(hit),
+    root = group(scene, 0, -1.89, 0);
+  const { box, ball, rod, put, line, shadow, target } = b;
+  const sky = new T.Mesh(
+    new T.SphereGeometry(76, 32, 24),
+    new T.ShaderMaterial({
+      side: T.BackSide,
+      depthWrite: false,
+      uniforms: {
+        high: { value: new T.Color(night ? "#69446e" : "#64b2ec") },
+        low: { value: new T.Color(night ? "#ffc06f" : "#fff3cb") },
+      },
+      vertexShader: `varying float height;void main(){height=position.y/76.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+      fragmentShader: `varying float height;uniform vec3 high,low;void main(){gl_FragColor=vec4(mix(low,high,smoothstep(-.05,.46,height)),1.);
+ #include <colorspace_fragment>
+ }`,
+    }),
+  );
+  scene.add(sky);
+  const ground = new T.Mesh(
+    new T.PlaneGeometry(110, 110),
+    new T.MeshLambertMaterial({ color: "#f1c991" }),
+  );
+  ground.rotation.x = -pi / 2;
+  ground.receiveShadow = true;
+  root.add(ground);
+  const home = house(b, root, night);
+  const rug = textile(0);
+  if (count >= 3) {
+    box(root, rug, 0, 0.036, 0.3, 14.5, 0.048, 12.4);
+    for (let j = -46; j <= 46; j++)
+      box(
+        root,
+        j % 2 ? ivory : "#d68f4d",
+        j * 0.153,
+        0.047,
+        6.65,
+        0.055,
+        0.045,
+        0.37,
+      );
+  }
+  const woven = fabric(256, (c) => {
+    c.fillStyle = "#ab231e";
+    c.fillRect(0, 0, 256, 256);
+    for (let j = 0; j < 2; j++) {
+      const y = 64 + 128 * j;
+      for (const s of [-1, 1]) {
+        c.fillStyle = "#361b20";
+        c.fillRect(0, y + 41 * s - 10, 256, 20);
+        c.fillStyle = "#f6d49c";
+        c.fillRect(0, y + 41 * s - 3, 256, 6);
+        c.fillRect(0, y + 55 * s - 1, 256, 3);
+      }
+      for (let i = 0; i < 5; i++) {
+        c.save();
+        c.translate(i * 64, y);
+        c.rotate(pi / 4);
+        for (const [idx, r] of [22, 16, 12, 6].entries()) {
+          c.fillStyle = ["#351522", "#ffe2a2", "#9f2c24", "#fff4bf"][idx];
+          c.fillRect(-r, -r, 2 * r, 2 * r);
+        }
+        c.restore();
+      }
+    }
+  });
+  function sofa(x: number, z: number, a: number, n: number) {
+    const o = group(root, x, 0, z);
+    o.rotation.y = a;
+    for (let j = 0; j < n; j++) {
+      const dx = (j - (n - 1) * 0.5) * 2.87;
+      put(o, "soft", "#971c24", dx, 0.37, 0, 2.91, 0.6, 2.76);
+      put(o, "soft", woven, dx, 1.287, -1.15, 2.84, 1.931, 0.573, -0.14);
+      box(o, woven, dx, 0.323, 1.38, 2.868, 0.41, 0.047);
+      for (const y of [0.161, 0.542])
+        box(o, honey, dx, y, 1.418, 2.86, 0.026, 0.033);
+      if (!j || j === n - 1) {
+        const gen = j === 0 ? -1 : 1;
+        put(o, "soft", woven, dx + gen * 0.94, 1.01, 0.15, 0.86, 0.86, 2.39);
+        put(
+          o,
+          "soft",
+          teal,
+          dx + gen * 0.44,
+          1.39,
+          -0.338,
+          1.153,
+          1.2,
+          0.476,
+          -0.13,
+          0.2 * gen,
+          0.26 * gen,
+        );
+        box(
+          o,
+          honey,
+          dx + gen * 0.44,
+          1.39,
+          -0.02,
+          0.41,
+          0.41,
+          0.036,
+          0.2 * gen,
+          0.785,
+        );
+      }
+    }
+    shadow(o, 0, 0.22, n * 3.9, 5.4, 0.077);
+  }
+  sofa(0, -4.74, 0, 5);
+  for (const s of [-1, 1]) sofa(8.5 * s, 0.55, (-pi / 2) * s, 3);
+  sofa(0, 9.7, pi, 4);
+  shadow(root, 0, 1.1, 11.7, 8.86, 0.086);
+  const family = relatives(root, b, host, entrance);
+  const radio = group(root, 4.57, 0.095, 2.52);
+  radio.rotation.y = -0.37;
+  put(radio, "soft", wood, 0, 0.969, 0, 2.17, 1.54, 1.03);
+  shadow(radio, 0, 0, 3.51, 1.95);
+  for (const s of [-1, 1])
+    box(radio, wood, 0.72 * s, 0.156, 0, 0.27, 0.32, 0.47);
+  box(radio, "#271a19", 0, 1, 0.523, 1.932, 1.244, 0.071);
+  box(radio, "#f3ca88", 0, 1.405, 0.579, 1.768, 0.243, 0.055);
+  for (let i = -14; i < 15; i++)
+    box(
+      radio,
+      wood,
+      i * 0.059,
+      1.445,
+      0.613,
+      0.019,
+      i % 3 ? 0.067 : 0.137,
+      0.026,
+    );
+  for (let j = 0; j < 9; j++)
+    box(
+      radio,
+      "#cd8241",
+      -0.294,
+      0.485 + j * 0.086,
+      0.579,
+      1.205,
+      0.046,
+      0.055,
+    );
+  for (let j = 0; j < 2; j++)
+    put(
+      radio,
+      "metal",
+      honey,
+      0.618,
+      0.62 + j * 0.424,
+      0.598,
+      0.165,
+      0.166,
+      0.165,
+      pi / 2,
+    );
+  rod(radio, "#574238", [0.56, 1.708, 0], [-0.24, 2.8, 0], 0.029);
+  ball(radio, honey, -0.24, 2.8, 0, 0.058);
+  const dial = group(radio, 0, 1.391, 0.629);
+  box(dial, red, 0, 0, 0, 0.056, 0.235, 0.023);
+  const light = new T.MeshBasicMaterial({ color: "#5d2617" });
+  ball(radio, light, 0.865, 1.41, 0.617, 0.065);
+  target(radio, "radio", 0, 1, 0, 2.36, 2.11, 1.32);
+  // Brass coffee service and tray of dates in front of the family.
+  const tray = group(root, -4.67, 0.095, -0.71);
+  tray.rotation.y = 0.33;
+  const brass = new T.MeshPhongMaterial({
+    color: "#dc9036",
+    specular: "#ffde98",
+    shininess: 30,
+  });
+  shadow(tray, 0, 0, 3.73, 3.55);
+  put(tray, "metal", brass, 0, 0.071, 0, 1.33, 0.14, 1.22);
+  put(tray, "metal", wood, 0, 0.145, 0, 1.246, 0.029, 1.14);
+  const pour = group(tray);
+  ball(pour, brass, -0.37, 0.74, -0.17, 0.511, 0.7, 0.52);
+  put(pour, "pot", brass, -0.37, 1.21, -0.17, 0.342, 0.74, 0.336);
+  put(pour, "cone", honey, -0.37, 1.793, -0.17, 0.43, 0.526, 0.43);
+  ball(pour, brass, -0.37, 2.102, -0.17, 0.111);
+  line(
+    pour,
+    brass,
+    [
+      [-0.72, 0.574, 0],
+      [-1.08, 0.781, 0],
+      [-1.236, 1.296, 0],
+      [-1.102, 1.545, 0],
+      [-0.61, 1.38, 0],
+    ],
+    0.069,
+  );
+  rod(pour, brass, [0, 0.79, 0], [0.48, 1.602, 0], 0.157, "pot");
+  rod(pour, brass, [0.46, 1.56, 0], [0.973, 1.66, 0], 0.123, "cone");
+  for (let j = 0; j < 3; j++) {
+    const x = 0.125 + j * 0.385,
+      z = 0.728 - 0.306 * j;
+    put(tray, "pot", ivory, x, 0.347, z, 0.203, 0.361, 0.203, pi);
+    put(tray, "rod", wood, x, 0.53, z, 0.156, 0.015, 0.156);
+    put(tray, "rod", honey, x, 0.458, z, 0.187, 0.042, 0.187);
+  }
+  target(tray, "coffee", 0, 1, 0, 2.3, 2.29, 1.953);
+  const stream = group(tray, 0.895, 0.53, 0.116);
+  put(stream, "rod", "#b26518", 0, 0.5, 0, 0.033, 1, 0.033);
+  stream.visible = false;
+  const dates = group(root, 4.7, 0.144, -0.76);
+  put(dates, "pot", honey, 0, 0.22, 0, 1.05, 0.46, 1.05, pi);
+  for (let j = 0; j < 31; j++) {
+    const r = Math.sqrt(j / 31) * 0.88;
+    ball(
+      dates,
+      j % 2 ? "#6c2c13" : "#9d4c1d",
+      Math.sin(j * 2.4) * r,
+      0.776 - 0.34 * r,
+      Math.cos(j * 2.4) * r,
+      0.164,
+      0.14,
+      0.216,
+      j,
+    );
+  }
+  shadow(dates, 0, 0, 3, 3);
+  if (count >= 8) {
+    const lamp = group(root, 0, 8.49, -3.77);
+    rod(lamp, wood, [0, 0, 0], [0, 5, 0], 0.032);
+    put(lamp, "ring", honey, 0, 0, 0, 0.961, 0.961, 0.449, pi / 2);
+    const flame = new T.MeshBasicMaterial({ color: "#fff5a7" });
+    for (let i = 0; i < 7; i++) {
+      const x = Math.sin((i * pi * 2) / 7),
+        z = Math.cos((i * pi * 2) / 7);
+      rod(lamp, honey, [0, 1.32, 0], [x, 0, z], 0.04);
+      put(lamp, "pot", honey, x, -0.196, z, 0.163, 0.381, 0.163);
+      ball(lamp, flame, x, -0.435, z, 0.122, 0.23, 0.122);
+    }
+  }
+  // Little birds circle above the roofs. Each wing rotates around its own shoulder.
+  const flock = group(root);
+  const wings: T.Group[] = [];
+  for (let j = 0; j < 3; j++) {
+    const bird = group(flock, j * 1.64, j === 1 ? 0.63 : 0, j * 0.69);
+    ball(bird, "#613f33", 0, 0, 0, 0.245, 0.09, 0.129);
+    for (const side of [-1, 1]) {
+      const wing = group(bird);
+      put(
+        wing,
+        "cone",
+        "#714933",
+        side * 0.38,
+        0.07,
+        0,
+        0.123,
+        0.81,
+        0.141,
+        0.19,
+        0,
+        -side * 1.71,
+      );
+      wings.push(wing);
+    }
+  }
+  b.finish();
+  let prev = 0,
+    lastPour = -4;
+  return {
+    activate(id: string, time: number) {
+      if (id === "door") home.toggle();
+      else if (id === "coffee") lastPour = time;
+      else family.touch(id, time);
+    },
+    frame(
+      t: number,
+      camera: T.Camera,
+      reduced: boolean,
+      station: number | null,
+    ) {
+      home.update(camera, Math.min(0.15, t - prev), reduced);
+      prev = t;
+      family.animate(t, reduced);
+      const v = reduced ? 0 : t;
+      flock.position.set(
+        25 * Math.sin(v * 0.19 - 0.4),
+        14.36 + Math.sin(v * 0.47),
+        -27 * Math.cos(v * 0.19 - 0.4),
+      );
+      wings.forEach(
+        (wing, i) =>
+          (wing.rotation.z =
+            (i % 2 ? 1 : -1) * 0.56 * Math.sin(v * 7 + Math.floor(i / 2))),
+      );
+      const elapsed = t - lastPour;
+      const k = reduced
+        ? 0
+        : T.MathUtils.smoothstep(elapsed, 0, 0.61) *
+          (1 - T.MathUtils.smoothstep(elapsed, 1.68, 2.32));
+      pour.rotation.z = -0.62 * k;
+      pour.position.set(-0.855 * k, 0.79 * k, 0.116 * k);
+      stream.visible = k > 0.97;
+      stream.scale.y = 0.963;
+
+      const position =
+        station === null
+          ? -0.76
+          : T.MathUtils.lerp(
+              -0.6,
+              0.67,
+              station / Math.max(1, config.radio.chapters.length - 1),
+            );
+      dial.position.x += (position - dial.position.x) * (reduced ? 1 : 0.32);
+      light.color.set(station === null ? "#5d2617" : "#ffed81");
+    },
+  };
+}

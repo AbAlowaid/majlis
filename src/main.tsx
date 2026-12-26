@@ -1,0 +1,1400 @@
+import {
+  useLayoutEffect,
+  useEffect,
+  useState,
+  useRef,
+  type ReactNode,
+} from "react";
+import { createRoot } from "react-dom/client";
+import {
+  AudioLines,
+  Rotate3d,
+  VolumeX,
+  Share2,
+  Gift as Present,
+  HousePlus,
+  ChevronLeft,
+  ChevronRight,
+  Check,
+  X,
+  CircleHelp,
+  LockKeyhole,
+  Flag,
+  Trash2,
+  Copy,
+  MessageCircle,
+  ImageDown,
+  Bell,
+  KeyRound,
+  ArrowUpLeft,
+  Store,
+  Send,
+  MailOpen,
+  Star,
+  PartyPopper,
+  Sparkles,
+  Settings,
+  Plus,
+  Link as LinkIcon,
+  LockOpen,
+} from "lucide-react";
+import {
+  config as C,
+  defaults,
+  noAvatar,
+  type Gift,
+  type Room,
+  type Look,
+} from "../config";
+import { api, storage, wa, url, results, story, calendar } from "./util";
+import { setSound, sound } from "./sound";
+import { useRadio, RadioPlayer } from "./Radio";
+import Stage from "./Stage";
+import { bottleSvg } from "./art";
+import Admin from "./Admin";
+import "./style.css";
+const copy = C.copy;
+for (const [key, color] of Object.entries(C.colors))
+  document.documentElement.style.setProperty("--" + key, color);
+const loc = location.pathname,
+  id = loc.startsWith("/m/") ? loc.split("/")[2] : "";
+const sharing = location.search.includes("share=1");
+const initial =
+  location.hash.startsWith("#owner=") &&
+  /^[a-f0-9]{32}$/.test(location.hash.slice(7))
+    ? location.hash.slice(7)
+    : "";
+if (initial && /^[a-f0-9]{32}$/.test(id) && /^[a-f0-9]{32}$/.test(initial)) {
+  storage.put(id, initial);
+  storage.put("mine", id);
+  history.replaceState(null, "", location.pathname);
+}
+const secret = initial || (/^[a-f0-9]{32}$/.test(id) ? storage.get(id) : "");
+
+const date = (ms: number) =>
+  new Date(ms).toLocaleString("ar-SA-u-ca-gregory-nu-latn", {
+    timeZone: "Asia/Riyadh",
+    dateStyle: "long",
+    timeStyle: "short",
+  });
+function Button({
+  children,
+  click,
+  cls = "",
+  disabled = false,
+}: {
+  children: ReactNode;
+  click?: () => void;
+  cls?: string;
+  disabled?: boolean;
+}) {
+  return (
+    <button className={cls} onClick={click} disabled={disabled}>
+      {children}
+    </button>
+  );
+}
+function Wait({
+  room: r,
+  refresh,
+  trial,
+}: {
+  room: Room;
+  refresh: () => void;
+  trial: boolean;
+}) {
+  const [left, set] = useState(() =>
+    Math.max(0, Math.ceil((r.at - r.now) / 1000)),
+  );
+  useEffect(() => {
+    const start = performance.now(),
+      rem = r.at - r.now;
+    const tick = () => {
+      const diff = Math.max(
+        0,
+        Math.ceil((rem - (performance.now() - start)) / 1000),
+      );
+      set(diff);
+      if (diff === 0 && !r.open && !trial) {
+        clearInterval(timer);
+        refresh();
+      }
+    };
+    const timer = setInterval(tick, 1000);
+    tick();
+    return () => clearInterval(timer);
+  }, [r.now, trial]);
+  return (
+    <div className="time">
+      {r.open ? (
+        <p>
+          <Sparkles size={18} />
+          {" " + C.ui.openNow + " "}
+          <Sparkles size={18} />
+        </p>
+      ) : (
+        <>
+          <p>
+            <span />
+            {trial
+              ? C.ui.demoCountdown
+              : C.ui.opening + " " + C.seasons[r.season].opening}{" "}
+            <span />
+          </p>
+          <div className="digits" dir="ltr">
+            {[C.ui.day, C.ui.hour, C.ui.minute, C.ui.second].map((label, i) => (
+              <div key={i}>
+                <b>
+                  {String(
+                    Math.floor(left / [86400, 3600, 60, 1][i]) %
+                      [100000, 24, 60, 60][i],
+                  ).padStart(2, "0")}
+                </b>
+                <small>{label}</small>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+function Choices({
+  items,
+  value,
+  set,
+  colors,
+}: {
+  items: string[];
+  value: number;
+  set: (v: number) => void;
+  colors?: string[];
+}) {
+  return (
+    <div className="choices">
+      {items.map((text, i) => (
+        <Button cls={value === i ? "active" : ""} key={i} click={() => set(i)}>
+          {colors?.[i] && <i style={{ background: colors[i] }} />}
+          {text}
+          {value === i && <Check size={14} />}
+        </Button>
+      ))}
+    </div>
+  );
+}
+function Challenge({
+  site,
+  token,
+  reset,
+}: {
+  site: string;
+  token: (v: string) => void;
+  reset: number;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!site) return;
+    const w = window as Window & {
+      turnstile?: {
+        render: (el: HTMLElement, opts: object) => string;
+        remove: (id: string) => void;
+      };
+    };
+    let widget = "";
+    if (!document.getElementById("cf")) {
+      const s = document.createElement("script");
+      s.id = "cf";
+      s.src =
+        "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      document.head.append(s);
+    }
+    const timer = setInterval(() => {
+      if (w.turnstile && ref.current) {
+        clearInterval(timer);
+        widget = w.turnstile.render(ref.current, {
+          sitekey: site,
+          callback: token,
+          "expired-callback": () => token(""),
+          size: "flexible",
+          language: "ar",
+        });
+      }
+    }, 200);
+    return () => {
+      clearInterval(timer);
+      if (widget) w.turnstile?.remove(widget);
+      token("");
+    };
+  }, [site, reset]);
+  return <div ref={ref} />;
+}
+function Perfume({ i }: { i: number }) {
+  const p = C.perfumes[i];
+  return (
+    <div className="perf">
+      <img src={p.image || bottleSvg(p.color)} alt={p.name} />
+      <div>
+        <b>{p.name}</b>
+        <div>{p.notes.join(" · ")}</div>
+        <small>{p.line}</small>
+      </div>
+    </div>
+  );
+}
+function App() {
+  const [room, setRoom] = useState<Room>(),
+    [err, error] = useState(""),
+    [page, setPage] = useState(
+      initial && sharing
+        ? C.ui.sharing
+        : loc === "/how"
+          ? C.ui.help
+          : loc === "/privacy"
+            ? C.ui.privacy
+            : loc === "/store"
+              ? C.ui.store
+              : "",
+    );
+  const [quiet, mute] = useState(true),
+    [boom, blast] = useState(false),
+    [busy, lock] = useState(false),
+    [toast, say] = useState(""),
+    [motion, move] = useState("");
+  const [gift, pack] = useState(defaults),
+    [tab, change] = useState(0),
+    [message, write] = useState(""),
+    [sender, sign] = useState(""),
+    [name, nameRoom] = useState("");
+  const [selected, choose] = useState(""),
+    [look, style] = useState<Look>(noAvatar),
+    [claim, setClaim] = useState(""),
+    [challenge, verify] = useState(""),
+    [reset, retry] = useState(0),
+    [opened, mark] = useState<string[]>([]);
+  const [tour, setTour] = useState(false);
+  const examples = useRef<Gift[]>([]);
+  const [isTrial, startTrial] = useState(loc === "/demo");
+  const trialTime = useRef(0);
+  function tryOpening(e: React.MouseEvent<HTMLAnchorElement>) {
+    if (
+      (id && id !== "example") ||
+      e.metaKey ||
+      e.ctrlKey ||
+      e.shiftKey ||
+      e.altKey
+    )
+      return;
+    // Keep the sender's unsaved sample gift and sound selection during this run.
+    e.preventDefault();
+    go();
+    mark([]);
+    history.pushState(null, "", isTrial ? "/" : "/demo");
+    startTrial(!isTrial);
+  }
+  useEffect(() => {
+    const restore = () => {
+      startTrial(location.pathname === "/demo");
+      mark([]);
+      go();
+    };
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
+  const latest = useRef<Room | undefined>(undefined),
+    muted = useRef(true),
+    timer = useRef(0),
+    last = useRef(0);
+  const mine = storage.get("mine");
+  function notify(s: string) {
+    say(s);
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => say(""), 3700);
+  }
+  const radio = useRadio(
+    () => {
+      if (!muted.current) {
+        muted.current = true;
+        mute(true);
+        setSound(false);
+      }
+    },
+    () => notify(C.ui.radioError),
+  );
+  function go(s = "") {
+    if (s) radio.pause();
+    setPage(s);
+    greet(0);
+
+    if (s === C.ui.wrap || s === C.ui.create) setTour(false);
+    move("");
+    if (s === C.ui.wrap) sound("gift");
+    else if (s === C.ui.received) sound("open");
+    else if (s === C.ui.sent) sound("glass");
+    document.querySelector(".panel")?.scrollTo(0, 0);
+  }
+  async function refresh() {
+    const count = ++last.current;
+    try {
+      const simulate = isTrial && performance.now() >= trialTime.current;
+      const r: Room = await api(
+        id && id !== "example"
+          ? "room/" + id
+          : "home" + (simulate ? "?preview=1" : ""),
+        undefined,
+        secret,
+      );
+      if ((r.local || r.trialAvailable) && r.demo && isTrial && !simulate) {
+        r.open = false;
+        r.at = r.now + Math.max(1, trialTime.current - performance.now());
+      }
+      if (count !== last.current) return;
+      if (r.demo) r.gifts = [...examples.current, ...r.gifts];
+      if (r.open && latest.current?.open === false) {
+        blast(true);
+        setTimeout(() => blast(false), 2500);
+        if (!muted.current) sound("cannon");
+      }
+      latest.current = r;
+      setRoom(r);
+      error("");
+    } catch (e) {
+      if (count === last.current && !latest.current)
+        error((e as Error).message);
+    }
+  }
+  useEffect(() => {
+    trialTime.current = performance.now() + 4200;
+    refresh();
+    const unlock = isTrial
+      ? window.setTimeout(
+          refresh,
+          Math.max(0, trialTime.current - performance.now() + 40),
+        )
+      : 0;
+    const poll = setInterval(() => {
+      if (!document.hidden) refresh();
+    }, 10000);
+    const check = () => {
+      if (!document.hidden) refresh();
+    };
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      clearTimeout(unlock);
+      clearInterval(poll);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [isTrial]);
+  useEffect(() => {
+    function esc(e: KeyboardEvent) {
+      if (e.key === "Escape" && !busy) {
+        if (!page) setTour(false);
+        go();
+      }
+    }
+    window.addEventListener("keydown", esc);
+    return () => window.removeEventListener("keydown", esc);
+  }, [busy, page]);
+  async function run(f: () => Promise<void>) {
+    if (busy) return;
+    lock(true);
+    try {
+      await f();
+    } catch (e) {
+      notify(
+        e instanceof TypeError ||
+          e instanceof SyntaxError ||
+          e instanceof DOMException
+          ? C.ui.offline
+          : (e as Error).message,
+      );
+      retry((v) => v + 1);
+    } finally {
+      lock(false);
+    }
+  }
+  const invitation = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const node = invitation.current;
+    if (!node) return;
+    const measure = () =>
+      node.parentElement?.style.setProperty(
+        "--measured",
+        node.offsetHeight + "px",
+      );
+    measure();
+    const observe = new ResizeObserver(measure);
+    observe.observe(node);
+    return () => observe.disconnect();
+  }, [!!room, !!page, tour]);
+  const [greeting, greet] = useState(0);
+
+  const [openFailed, failOpen] = useState(false);
+  const [lifting, lift] = useState(false);
+  useEffect(() => {
+    if (
+      page !== C.ui.received ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      lift(false);
+      return;
+    }
+    lift(true);
+    const timer = window.setTimeout(() => lift(false), 750);
+    return () => window.clearTimeout(timer);
+  }, [page, selected]);
+  if (!room)
+    return (
+      <main className="loading">
+        {err ? (
+          <>
+            <h2>{err}</h2>
+            <a href="/">{C.ui.backHome}</a>
+          </>
+        ) : (
+          <img alt={C.brand} src={C.logo} />
+        )}
+      </main>
+    );
+  const r = room,
+    season = C.seasons[r.season],
+    available = r.open && (r.owner || r.demo);
+  const list = r.gifts,
+    n = list.length,
+    stage = C.stages.find(([x]) => x > n);
+  const done = (g: Gift) => g.opened || opened.includes(g.id),
+    all = available && n > 0 && list.every(done);
+  const chosen = list.find((g) => g.id === selected);
+  const link = url(r.id),
+    privateUrl = link + "#owner=" + secret;
+  const tabs = [
+    C.ui.perfume,
+    C.ui.box,
+    C.ui.bottle,
+    C.ui.ribbon,
+    C.ui.extra,
+    C.ui.card,
+  ];
+  const preview = page === C.ui.wrap || motion === "close";
+  const reveal =
+    page === C.ui.received &&
+    chosen &&
+    available &&
+    chosen.perfume != null &&
+    chosen.bottle != null;
+  const focus = preview
+    ? gift
+    : reveal
+      ? { ...chosen, bottle: chosen.bottle!, perfume: chosen.perfume! }
+      : undefined;
+  function create() {
+    nameRoom(sender);
+    go(C.ui.create);
+  }
+  function give() {
+    change(0);
+    go(C.ui.wrap);
+  }
+  function select(gid: string) {
+    if (busy || lifting || !list.some((g) => g.id === gid)) return;
+    failOpen(false);
+    say("");
+    choose(gid);
+    if (available) {
+      go(C.ui.received);
+      move("reveal");
+      if (!r.demo)
+        run(async () => {
+          try {
+            await api("open/" + r.id, { gift: gid }, secret);
+            mark((a) => (a.includes(gid) ? a : [...a, gid]));
+          } catch (e) {
+            failOpen(true);
+            throw e;
+          }
+        });
+      else mark((a) => (a.includes(gid) ? a : [...a, gid]));
+    } else go(C.ui.inbox);
+  }
+  function next() {
+    if (busy || lifting) return;
+    const g = list.find((g) => !done(g));
+    if (g) select(g.id);
+    else go(C.ui.summary);
+  }
+  function send() {
+    run(async () => {
+      const result = await api("send/" + r.id, {
+        ...gift,
+        message,
+        sender,
+        challenge,
+        mine,
+        key: storage.get(mine),
+      });
+      if (r.demo)
+        examples.current.unshift({
+          ...gift,
+          sender: result.sender,
+          id: result.id,
+          opened: 0,
+          message,
+        });
+      setClaim(result.claim || "");
+      move("close");
+      sound("close");
+      await Promise.all([
+        new Promise((resolve) => setTimeout(resolve, 890)),
+        refresh(),
+      ]);
+      move("placed");
+      await new Promise((resolve) => setTimeout(resolve, 620));
+      go(C.ui.sent);
+    });
+  }
+  function make() {
+    run(async () => {
+      const result = await api("create", { name, ...look, challenge, claim });
+      storage.put(result.id, result.secret);
+      storage.put("mine", result.id);
+      location.assign("/m/" + result.id + "?share=1#owner=" + result.secret);
+    });
+  }
+  async function copyText(s: string) {
+    try {
+      await navigator.clipboard.writeText(s);
+      notify(C.ui.copied);
+    } catch {
+      const a = document.createElement("textarea");
+      a.value = s;
+      document.body.append(a);
+      a.select();
+      const ok = document.execCommand("copy");
+      a.remove();
+      if (ok) notify(C.ui.copied);
+      else window.prompt(C.ui.copy, s);
+    }
+  }
+  const actions = (g: Gift) => (
+    <div className="actions">
+      <Button
+        click={() => {
+          choose(g.id);
+          go(C.ui.report);
+        }}
+      >
+        <Flag size={15} />
+        {" " + C.ui.report}
+      </Button>
+      {r.owner && (
+        <Button
+          click={() => {
+            choose(g.id);
+            go(C.ui.deleteGift);
+          }}
+        >
+          <Trash2 size={15} />
+          {" " + C.ui.remove}
+        </Button>
+      )}
+    </div>
+  );
+  const challengeEl = (
+    <Challenge site={r.sitekey} token={verify} reset={reset} />
+  );
+  const verified = !r.sitekey || !!challenge;
+  function toggleAudio() {
+    if (radio.index !== null) {
+      radio.toggle();
+      return;
+    }
+    muted.current = !quiet;
+    mute(!quiet);
+    setSound(quiet);
+  }
+  const toolbar = (
+    <header>
+      <button
+        aria-label={C.brand}
+        className="brand"
+        onClick={() => go(C.ui.about)}
+      >
+        <img alt={C.brand} src={C.logo} />
+        <span>{C.brand}</span>
+      </button>
+      <nav>
+        <button
+          className="round"
+          aria-label={quiet && !radio.active ? C.ui.unmute : C.ui.mute}
+          onClick={toggleAudio}
+        >
+          {quiet && !radio.active ? <VolumeX /> : <AudioLines />}
+        </button>
+        <button
+          className="round"
+          aria-label={C.ui.help}
+          onClick={() => go(C.ui.help)}
+        >
+          <CircleHelp /> <span>{C.ui.help}</span>
+        </button>
+        <button className="share" onClick={() => go(C.ui.sharing)}>
+          <Share2 /> <span>{C.ui.share}</span>
+        </button>
+      </nav>
+    </header>
+  );
+  return (
+    <main
+      className={
+        (tour && !page ? "touring " : "") +
+        (r.open ? "night " : "") +
+        (boom ? "boom " : "") +
+        (motion === "placed" ? "receiving " : page ? "inside " : "") +
+        (focus ? "focused" : "")
+      }
+    >
+      <div className="scenery" />
+      {!page && <RadioPlayer radio={radio} />}
+      {!page && greeting > 0 && (
+        <span className="welcome" role="status" key={greeting}>
+          {C.ui.greetings[(greeting - 1) % C.ui.greetings.length]}
+        </span>
+      )}
+      {!page && toolbar}
+      {!page && (
+        <div ref={invitation} className="invitation">
+          <div className="hero">
+            {r.season === "eid" && <strong>{season.headline}</strong>}
+            <div className="hero-tools">
+              <button className="kicker" onClick={() => go(C.ui.inbox)}>
+                <Present size={17} />
+                {n}{" "}
+                {n === 1
+                  ? C.ui.gift
+                  : n > 2 && n <= 10
+                    ? C.ui.gifts
+                    : C.ui.gift}{" "}
+                <ChevronLeft size={14} />
+              </button>
+              <button
+                className="kicker tour-button"
+                onClick={() => setTour(true)}
+              >
+                <Rotate3d size={18} />
+                {C.ui.tour}
+              </button>
+            </div>
+            <h1
+              style={
+                r.name.length > 9
+                  ? {
+                      fontSize:
+                        "clamp(20px," +
+                        127 / (r.name.length + 5) +
+                        "vmin,58px)",
+                    }
+                  : {}
+              }
+            >
+              {C.ui.room + " "}
+              {r.name}
+            </h1>
+            <Wait room={r} refresh={refresh} trial={isTrial} />
+          </div>
+          <div className="controls">
+            <button className="milestone" onClick={() => go(C.ui.levels)}>
+              {stage ? (
+                <>
+                  <span className="progress">
+                    <i style={{ width: (n / stage[0]) * 100 + "%" }} />
+                  </span>
+                  {stage[0] - n === 2
+                    ? C.ui.twoMore
+                    : stage[0] - n === 1
+                      ? C.ui.oneMore
+                      : C.ui.left +
+                        " " +
+                        (stage[0] - n) +
+                        (" " + C.ui.gifts)}{" "}
+                  {stage[0] === 8
+                    ? C.ui.lightsOn
+                    : stage[0] === 3
+                      ? C.ui.rugOn
+                      : C.ui.waterOn}
+                </>
+              ) : (
+                <>
+                  {C.ui.full + " "}
+                  <Star size={15} />
+                </>
+              )}
+            </button>
+            <div className="cta">
+              <Button cls="gold" click={available && n ? next : give}>
+                {available && n ? (
+                  <>
+                    {all ? <PartyPopper /> : <MailOpen />}
+                    {all ? C.ui.summary : C.ui.openGifts}
+                  </>
+                ) : (
+                  <>
+                    <Present />
+                    {copy.give}
+                  </>
+                )}
+                <ChevronLeft size={20} />
+              </Button>
+              {r.owner ? (
+                <Button cls="secondary" click={() => go(C.ui.sharing)}>
+                  <Share2 />
+                  {" " + C.ui.shareRoom}
+                </Button>
+              ) : (
+                <Button cls="secondary" click={create}>
+                  <HousePlus />
+                  {copy.create}
+                </Button>
+              )}
+            </div>
+            {available && n > 0 && (
+              <Button cls="sub" click={give}>
+                <Plus size={16} />
+                {copy.give}
+              </Button>
+            )}
+          </div>
+          <footer>
+            <button onClick={() => go(C.ui.about)}>
+              {r.demo ? C.ui.demo : C.title}
+            </button>
+            <span>✦</span>
+            <button onClick={() => go(C.ui.privacy)}>{C.ui.privacy}</button>
+            {r.owner && (
+              <button onClick={() => go(C.ui.manageRoom)}>
+                <Settings size={14} />
+                {" " + C.ui.manage}
+              </button>
+            )}
+            {mine && !r.owner && <a href={"/m/" + mine}>{C.ui.myRoom}</a>}
+            {(r.trialAvailable || (r.local && r.demo)) && (
+              <a
+                className="trial-link"
+                onClick={tryOpening}
+                href={isTrial ? "/" : "/demo"}
+              >
+                <MailOpen size={15} />
+                {isTrial ? C.ui.finishTrial : C.ui.tryOpen}
+              </a>
+            )}
+          </footer>
+        </div>
+      )}
+      <Stage
+        creating={page === C.ui.create}
+        station={radio.active ? radio.index : null}
+        interact={(id) => {
+          if (id === "radio") radio.next();
+          else if (id.startsWith("family")) greet((v) => v + 1);
+          else if (id === "coffee") notify(C.ui.greetings[2]);
+        }}
+        revealId={reveal ? chosen.id : undefined}
+        paused={!!page && !focus && page !== C.ui.create && motion !== "placed"}
+        gifts={
+          page === C.ui.create
+            ? []
+            : list.map((g) => (opened.includes(g.id) ? { ...g, opened: 1 } : g))
+        }
+        look={
+          page === C.ui.create
+            ? look
+            : { avatar: r.avatar, outfit: r.outfit, hair: r.hair }
+        }
+        tour={tour && !page}
+        leave={() => setTour(false)}
+        open={r.open}
+        select={select}
+        motion={motion || (preview && tab !== 0 && tab !== 2 ? "wrapped" : "")}
+        focus={focus}
+      />
+      {page && (
+        <div
+          className={
+            "work " +
+            (focus ? "showcase " : "") +
+            (page === C.ui.create ? "creating" : "")
+          }
+        >
+          <section className="panel" key={page}>
+            <div className="paneltitle">
+              <button
+                className="round"
+                aria-label={C.ui.close}
+                disabled={busy}
+                onClick={() => go()}
+              >
+                <X />
+              </button>
+              <h2>
+                {reveal
+                  ? C.ui.from + " " + chosen.sender
+                  : page === C.ui.sent
+                    ? copy.success
+                    : page}
+              </h2>
+              {reveal ? (
+                <span className="gift-progress">
+                  {list.indexOf(chosen) + 1} {C.ui.part} {n}
+                </span>
+              ) : page === C.ui.message ? (
+                <button
+                  className="round"
+                  aria-label={C.ui.back}
+                  onClick={() => go(C.ui.wrap)}
+                >
+                  <ChevronRight />
+                </button>
+              ) : (
+                <img width={28} src={C.logo} />
+              )}
+            </div>
+            {preview && (
+              <>
+                <div className="tabs">
+                  {tabs.map((v, i) => (
+                    <Button
+                      key={i}
+                      click={() => change(i)}
+                      cls={tab === i ? "on" : ""}
+                    >
+                      {v}
+                    </Button>
+                  ))}
+                </div>
+                <div className="options" key={tab}>
+                  {tab === 0 && (
+                    <>
+                      <div className="shelf">
+                        {C.perfumes.map((p, i) => (
+                          <button
+                            key={i}
+                            className={gift.perfume === i ? "active" : ""}
+                            onClick={(e) => {
+                              pack({ ...gift, perfume: i, bottle: p.color });
+                              e.currentTarget.scrollIntoView({
+                                inline: "center",
+                                block: "nearest",
+                                behavior: "smooth",
+                              });
+                            }}
+                          >
+                            <img src={p.image} alt="" />
+                            {p.name.replace(/^عطر /, "")}
+                          </button>
+                        ))}
+                      </div>
+                      <Perfume i={gift.perfume} />
+                    </>
+                  )}
+                  {tab === 1 && (
+                    <Choices
+                      items={C.cities}
+                      colors={C.boxes}
+                      set={(city) => pack({ ...gift, city })}
+                      value={gift.city}
+                    />
+                  )}
+                  {tab === 2 && (
+                    <>
+                      <small>{C.ui.virtualColor}</small>
+                      <Choices
+                        items={[
+                          C.ui.original,
+                          C.ui.ruby,
+                          C.ui.night,
+                          C.ui.emerald,
+                          C.ui.pink,
+                        ]}
+                        colors={C.bottles}
+                        value={gift.bottle}
+                        set={(bottle) => pack({ ...gift, bottle })}
+                      />
+                    </>
+                  )}
+                  {tab === 3 && (
+                    <Choices
+                      items={C.ribbons}
+                      colors={C.silk}
+                      value={gift.ribbon}
+                      set={(ribbon) => pack({ ...gift, ribbon })}
+                    />
+                  )}
+                  {tab === 4 && (
+                    <Choices
+                      items={C.extras}
+                      value={gift.extra}
+                      set={(extra) => pack({ ...gift, extra })}
+                    />
+                  )}
+                  {tab === 5 && (
+                    <Choices
+                      items={C.cards}
+                      value={gift.card}
+                      set={(card) => pack({ ...gift, card })}
+                    />
+                  )}
+                </div>
+                <Button cls="gold" click={() => go(C.ui.message)}>
+                  <Send />
+                  {" " + C.ui.compose + " "}
+                  <ChevronLeft />
+                </Button>
+              </>
+            )}
+            {page === C.ui.message && !preview && motion !== "placed" && (
+              <>
+                <p>{C.ui.messageHint}</p>
+                <div className="messages">
+                  {season.messages.map((s) => (
+                    <Button
+                      cls={s === message ? "active" : ""}
+                      click={() => write(s)}
+                      key={s}
+                    >
+                      {s}
+                    </Button>
+                  ))}
+                </div>
+                <textarea
+                  maxLength={280}
+                  placeholder={C.ui.placeholder}
+                  value={message}
+                  onChange={(e) => write(e.target.value)}
+                />
+                <small dir="ltr">{message.length} / 280</small>
+                {r.demo && <small>{C.ui.demoHint}</small>}
+                <label>
+                  {C.ui.name}
+                  <input
+                    placeholder={C.ui.nameHint}
+                    value={sender}
+                    maxLength={24}
+                    onChange={(e) => sign(e.target.value)}
+                  />
+                </label>
+                <p className="note">
+                  <LockKeyhole size={17} />
+                  {r.open ? C.ui.alreadyOpen : copy.hidden}
+                </p>
+                <small>{copy.notice}</small>
+                {challengeEl}
+                <Button
+                  cls="gold"
+                  disabled={
+                    !verified || !message.trim() || !sender.trim() || busy
+                  }
+                  click={send}
+                >
+                  <Present />
+                  {" " + C.ui.send}
+                </Button>
+              </>
+            )}
+            {page === C.ui.sent && (
+              <>
+                <div className="seal">
+                  <Check />
+                </div>
+                <p>
+                  {C.ui.thanks + " "}
+                  {sender}!
+                </p>
+                <Button cls="gold" click={create}>
+                  <HousePlus />
+                  {copy.again}
+                </Button>
+                {r.demo &&
+                  (r.local || r.trialAvailable) &&
+                  !isTrial &&
+                  !r.open && (
+                    <a className="line" href="/demo" onClick={tryOpening}>
+                      <MailOpen /> {C.ui.tryMine}
+                    </a>
+                  )}
+                <a
+                  className="text"
+                  href={"/go/" + gift.perfume + "/sent"}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {copy.learn}
+                  <ArrowUpLeft />
+                </a>
+              </>
+            )}
+            {page === C.ui.create && (
+              <>
+                <label>
+                  {C.ui.name}
+                  <input
+                    value={name}
+                    placeholder={C.ui.nameHint}
+                    maxLength={24}
+                    onChange={(e) => nameRoom(e.target.value)}
+                  />
+                </label>
+                <p>{C.ui.avatar}</p>
+                <Choices
+                  items={C.avatars}
+                  value={look.avatar}
+                  set={(avatar) => style({ ...look, avatar, hair: 0 })}
+                />
+                {look.avatar !== 4 && (
+                  <>
+                    <small>{C.ui.outfit}</small>
+                    <Choices
+                      items={[C.ui.ivory, C.ui.navy, C.ui.camel, C.ui.wine]}
+                      colors={C.outfits}
+                      value={look.outfit}
+                      set={(outfit) => style({ ...look, outfit })}
+                    />
+                  </>
+                )}
+                {look.avatar === 0 && (
+                  <Choices
+                    items={C.hair}
+                    value={look.hair}
+                    set={(hair) => style({ ...look, hair })}
+                  />
+                )}
+                {challengeEl}
+                <Button
+                  cls="gold"
+                  disabled={!name.trim() || !verified || busy}
+                  click={make}
+                >
+                  <LinkIcon />
+                  {" " + C.ui.getLink}
+                </Button>
+              </>
+            )}
+            {page === C.ui.sharing && (
+              <>
+                <h3>
+                  {C.ui.room + " "}
+                  {r.name}
+                </h3>
+                <input
+                  aria-label={C.ui.publicLink}
+                  readOnly
+                  dir="ltr"
+                  onFocus={(e) => e.target.select()}
+                  value={link}
+                />
+                <a
+                  className="gold"
+                  href={wa(copy.invite + " " + link)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <MessageCircle />
+                  {" " + C.ui.whatsapp}
+                </a>
+                <Button cls="line" click={() => copyText(link)}>
+                  <Copy />
+                  {" " + C.ui.copyPublic}
+                </Button>
+                <Button cls="line" click={() => run(() => story(r, false))}>
+                  <ImageDown />
+                  {" " + C.ui.story}
+                </Button>
+                {!r.open && (
+                  <>
+                    <Button cls="line" click={() => calendar(r)}>
+                      <Bell />
+                      {" " + C.ui.remind}
+                    </Button>
+                    <small>
+                      {date(r.at)}
+                      {" " + C.ui.timeHint}
+                    </small>
+                  </>
+                )}
+                {r.owner && (
+                  <>
+                    <hr />
+                    <p>
+                      <KeyRound size={17} />
+                      {" " + C.ui.privateLink}
+                    </p>
+                    <small>{C.ui.privateHint}</small>
+                    <div className="actions">
+                      <Button click={() => copyText(privateUrl)}>
+                        <Copy size={16} />
+                        {" " + C.ui.copyOwner}
+                      </Button>
+                      <a
+                        href={wa(C.ui.ownerWarning + " " + privateUrl)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {C.ui.saveWa}
+                      </a>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+            {page === C.ui.manageRoom && (
+              <>
+                <Button cls="line" click={() => go(C.ui.sharing)}>
+                  {C.ui.shareTools}
+                </Button>
+                <Button cls="line" click={() => go(C.ui.inbox)}>
+                  {C.ui.manageGifts}
+                </Button>
+                <Button cls="danger" click={() => go(C.ui.deleteRoom)}>
+                  {C.ui.deleteAll}
+                </Button>
+              </>
+            )}
+            {page === C.ui.inbox && (
+              <>
+                <p>
+                  {available
+                    ? C.ui.selectGift
+                    : r.open
+                      ? C.ui.ownerOnly
+                      : C.ui.locked}
+                </p>
+                {!n && <p>{C.ui.empty}</p>}
+                {list.map((g) => (
+                  <div
+                    className={"row " + (selected === g.id ? "picked" : "")}
+                    key={g.id}
+                  >
+                    <button disabled={!available} onClick={() => select(g.id)}>
+                      <Present color={C.boxes[g.city]} fill={C.boxes[g.city]} />
+                      {g.sender}
+                      {available ? (
+                        done(g) ? (
+                          <Check />
+                        ) : (
+                          <LockOpen />
+                        )
+                      ) : (
+                        <LockKeyhole size={16} />
+                      )}
+                    </button>
+                    {actions(g)}
+                  </div>
+                ))}
+                {all && (
+                  <Button cls="gold" click={() => go(C.ui.summary)}>
+                    {C.ui.summary}
+                  </Button>
+                )}
+                <Button cls="line" click={give}>
+                  {copy.give}
+                </Button>
+              </>
+            )}
+            {[C.ui.deleteRoom, C.ui.deleteGift, C.ui.report].includes(page) && (
+              <>
+                <p>
+                  {page === C.ui.report
+                    ? C.ui.confirmReport
+                    : C.ui.confirmDelete}
+                </p>
+                <Button
+                  cls="danger"
+                  disabled={busy}
+                  click={() =>
+                    run(async () => {
+                      const action =
+                        page === C.ui.deleteRoom
+                          ? "delete"
+                          : page === C.ui.report
+                            ? "report"
+                            : "remove";
+                      await api(
+                        action + "/" + r.id,
+                        { gift: chosen?.id },
+                        secret,
+                      );
+                      if (action === "delete") {
+                        storage.put(r.id, "");
+                        if (mine === r.id) storage.put("mine", "");
+                        location.replace("/");
+                        return;
+                      }
+                      await refresh();
+                      go();
+                      notify(
+                        action === "report" ? C.ui.reported : C.ui.removed,
+                      );
+                    })
+                  }
+                >
+                  {C.ui.confirm + " "}
+                  {page}
+                </Button>
+                <Button cls="line" click={() => go()}>
+                  {C.ui.cancel}
+                </Button>
+              </>
+            )}
+            {page === C.ui.received && !reveal && (
+              <p>{available ? C.ui.notFound : C.ui.locked}</p>
+            )}
+            {reveal && (
+              <article key={chosen.id} className="revealed" aria-live="polite">
+                <Perfume i={chosen.perfume!} />
+                <blockquote>{chosen.message}</blockquote>
+                {r.discount && (
+                  <Button cls="line" click={() => copyText(r.discount)}>
+                    {C.ui.coupon + " "}
+                    {r.discount} <Copy />
+                  </Button>
+                )}
+                <a
+                  className="gold"
+                  href={"/go/" + chosen.perfume + "/open"}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <Store />
+                  {copy.buy}
+                </a>
+                <div className="actions">
+                  <a
+                    href={
+                      chosen.reply
+                        ? url(chosen.reply)
+                        : wa(C.ui.returnInvite + " " + new URL("/", link))
+                    }
+                  >
+                    {copy.return}
+                  </a>
+                  <Button
+                    cls="next"
+                    disabled={busy || lifting}
+                    click={openFailed ? () => select(chosen.id) : next}
+                  >
+                    {openFailed
+                      ? C.ui.retryOpen
+                      : all
+                        ? C.ui.seeSummary
+                        : C.ui.nextGift}{" "}
+                    <ChevronLeft />
+                  </Button>
+                </div>
+                {actions(chosen)}
+              </article>
+            )}
+            {page === C.ui.summary && available && (
+              <>
+                {results(list).map((s) => (
+                  <h3 key={s}>{s}</h3>
+                ))}
+                <Button cls="gold" click={() => run(() => story(r, true))}>
+                  <ImageDown />
+                  {" " + C.ui.saveSummary}
+                </Button>
+                <Button cls="line" click={() => go(C.ui.inbox)}>
+                  {C.ui.seeAll}
+                </Button>
+              </>
+            )}
+            {page === C.ui.levels && (
+              <>
+                {C.stages.map(([x, s]) => (
+                  <div className="line" key={x}>
+                    {n >= x ? <Check /> : <LockKeyhole />}
+                    {s}
+                    {" " + C.ui.at + " "}
+                    {x}
+                    {" " + C.ui.gifts}
+                  </div>
+                ))}
+                <Button cls="gold" click={() => go(C.ui.sharing)}>
+                  {C.ui.sharing}
+                </Button>
+              </>
+            )}
+            {page === C.ui.help && (
+              <>
+                <h3>{season.headline}</h3>
+                <p>{C.ui.howCreate}</p>
+                <p>{C.ui.howSend}</p>
+                <p>{C.ui.howOpen}</p>
+                <p>{C.ui.howPlay}</p>
+                <p>
+                  {season.opening} · {date(r.at)}
+                  {" " + C.ui.sighting}
+                </p>
+                <p className="note">{copy.notice}</p>
+                {r.demo && <small>{C.ui.demoHelp}</small>}
+                <Button cls="gold" click={create}>
+                  {copy.create}
+                </Button>
+              </>
+            )}
+            {page === C.ui.privacy && (
+              <>
+                <p>{C.ui.privacyContent}</p>
+                <p>{C.ui.privacyKey}</p>
+                <p>{C.ui.privacyTracker}</p>
+                <small>{copy.notice}</small>
+              </>
+            )}
+            {page === C.ui.about && (
+              <>
+                <h3>{C.title}</h3>
+                <img className="logo" src={C.logo} alt={C.brand} />
+                <p>{C.about}</p>
+                <div className="actions">
+                  <a href={C.contact.instagram}>{C.ui.instagram}</a>
+                  <a href={C.contact.snap}>{C.ui.snapchat}</a>
+                  <a href={C.contact.tiktok}>{C.ui.tiktok}</a>
+                  <a href={C.contact.x}>{C.ui.twitter}</a>
+                </div>
+                <a href={"mailto:" + C.contact.email}>{C.contact.email}</a>
+                <a dir="ltr" href={"tel:" + C.contact.phone}>
+                  {C.contact.phone}
+                </a>
+                <Button cls="line" click={() => go(C.ui.help)}>
+                  {C.ui.howItWorks}
+                </Button>
+                <Button cls="line" click={() => go(C.ui.store)}>
+                  {C.ui.discover}
+                </Button>
+              </>
+            )}
+            {page === C.ui.store && (
+              <>
+                {C.perfumes.map((p, i) => (
+                  <div key={i}>
+                    <Perfume i={i} />
+                    {(p.url || C.store) && (
+                      <a href={"/go/" + i + "/catalog"}>{copy.buy}</a>
+                    )}
+                  </div>
+                ))}
+                {!C.store && <small>{C.ui.storeEmpty}</small>}
+              </>
+            )}
+          </section>
+        </div>
+      )}
+      {toast && (
+        <div role="status" className="toast">
+          {toast}
+        </div>
+      )}
+    </main>
+  );
+}
+createRoot(document.getElementById("root")!).render(
+  loc === "/admin" ? <Admin /> : <App />,
+);
+import "./tour.css";
+import "./heritage.css";
