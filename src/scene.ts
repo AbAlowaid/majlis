@@ -11,6 +11,9 @@ export type StageData = {
   tour?: boolean;
   creating?: boolean;
   station: number | null;
+  channel: number;
+  watching: boolean;
+  clip: number;
   interact: (name: string) => void;
   paused?: boolean;
   revealId?: string;
@@ -833,6 +836,13 @@ export function mount(
     pose,
     hit,
     (id) => {
+      if (live.current.watching) {
+        if (id.startsWith("tv") && id !== "tv") {
+          canvas.dataset.lastAction = id;
+          data.interact(id);
+        }
+        return;
+      }
       if (id === "light") {
         bright = !bright;
         sound("glass");
@@ -843,7 +853,7 @@ export function mount(
         sound("smoke");
         return;
       }
-      if (yard && /^(family[0-3]|cat|door|radio|coffee)$/.test(id)) {
+      if (yard && /^(family[0-3]|cat|door|radio|tv|coffee)$/.test(id)) {
         yard.activate(id, (performance.now() - t0) / 1000);
         activeUntil = performance.now() + 2200;
         if (id === "door") sound("gift");
@@ -921,7 +931,7 @@ export function mount(
           : 80;
     if (now - prev < interval) return;
     prev = now;
-    interaction.frame(now, !!live.current.tour);
+    interaction.frame(now, !!live.current.tour, live.current.watching);
     const t = (now - t0) * 0.001,
       phase = reduced ? 0 : t;
     if (lid && flask) {
@@ -969,7 +979,16 @@ export function mount(
         );
       });
       if (!world) table.position.y = -0.35;
-      yard?.frame(t, cam, reduced, live.current.station);
+      yard?.frame(
+        t,
+        cam,
+        reduced,
+        live.current.station,
+        live.current.channel,
+        live.current.clip,
+        live.current.watching,
+        interaction.tvProgress(),
+      );
       if (glow) {
         const pulse =
           (bright ? 1.78 : 1) + (reduced ? 0 : 0.05 * Math.sin(phase * 4.8));
@@ -999,6 +1018,7 @@ export function mount(
     resize.disconnect();
     canvas.removeEventListener("webglcontextlost", fail);
     interaction.dispose();
+    yard?.dispose();
     controls.current = null;
     // Keep shaders linked until the replacement scene has drawn once.
     window.setTimeout(() => {

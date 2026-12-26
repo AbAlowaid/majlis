@@ -18,6 +18,14 @@ try {
     if (r.url().includes("/audio/")) files.push(new URL(r.url()).pathname);
   });
   await page.addInitScript(() => {
+    window.gains = [];
+    const createGain = AudioContext.prototype.createGain;
+    AudioContext.prototype.createGain = function () {
+      const g = createGain.call(this);
+      window.gains.push(g);
+      window.mixer = this;
+      return g;
+    };
     const Base = Audio;
     window.Audio = class extends Base {
       constructor() {
@@ -28,7 +36,7 @@ try {
   });
   await page.goto(url, { waitUntil: "networkidle" });
   await page.waitForTimeout(1200);
-  assert.deepEqual(files, []);
+  assert.ok(!files.some((f) => f.includes("surah-")));
   const waitPlaying = async (chapter) =>
     page.waitForFunction(
       (n) =>
@@ -41,6 +49,16 @@ try {
   const tap = (name) => page.getByRole("button", { name, exact: true }).tap();
   await page.touchscreen.tap(335, 383);
   await waitPlaying(112);
+  await page.waitForFunction(
+    () =>
+      window.mixer.state === "running" &&
+      window.gains[1].gain.value < 0.55 &&
+      window.gains[1].gain.value > 0.4,
+  );
+  assert.equal(await page.locator(".recitation small").innerText(), "علي جابر");
+  assert.ok(
+    files.includes("/audio/courtyard.mp3") && files.includes("/audio/dusk.mp3"),
+  );
   await page.screenshot({ path: "qa/radio.png" });
   await tap("إيقاف التلاوة مؤقتًا");
   const elapsed = await page.evaluate(() => player.currentTime);
@@ -72,7 +90,13 @@ try {
   assert.ok(
     await page.evaluate(() => player.paused && !player.getAttribute("src")),
   );
-  assert.ok(files.every((f) => f.includes("surah-")));
+  assert.equal(
+    new Set(files.filter((f) => f.includes("/ali-jaber/"))).size,
+    10,
+  );
+  await page.waitForFunction(
+    () => window.gains[1].gain.value > 0.93 && window.mixer.state === "running",
+  );
   assert.deepEqual(errors, []);
   console.log("Radio controls, lazy audio, and complete playlist passed", url);
 } finally {

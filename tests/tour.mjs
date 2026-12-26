@@ -27,7 +27,8 @@ try {
   });
   await shot("jzl");
   assert.equal(await p.locator("h1").innerText(), "مجلس جزل");
-  await p.getByLabel("تشغيل الصوت").click();
+  if (await p.getByLabel("تشغيل الصوت").count())
+    await p.getByLabel("تشغيل الصوت").click();
   await p.locator(".tour-button").click();
   await shot("tour");
   await p.getByLabel("لف يمين").click();

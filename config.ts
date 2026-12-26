@@ -222,21 +222,72 @@ export const config = {
     demoSenders: ["نورة", "سعد", "فهد", "ريم", "مها", "خالد"],
   },
   radio: {
-    reciter: "عاقب عزيز",
+    reciter: "علي جابر",
     chapters: [
-      { name: "سورة الإخلاص", src: "/audio/surah-112.mp3" },
-      { name: "سورة الفلق", src: "/audio/surah-113.mp3" },
-      { name: "سورة الناس", src: "/audio/surah-114.mp3" },
-      { name: "سورة الفيل", src: "/audio/surah-105.mp3" },
-      { name: "سورة قريش", src: "/audio/surah-106.mp3" },
-      { name: "سورة الماعون", src: "/audio/surah-107.mp3" },
-      { name: "سورة الكوثر", src: "/audio/surah-108.mp3" },
-      { name: "سورة الكافرون", src: "/audio/surah-109.mp3" },
-      { name: "سورة النصر", src: "/audio/surah-110.mp3" },
-      { name: "سورة المسد", src: "/audio/surah-111.mp3" },
+      { name: "سورة الإخلاص", src: "/audio/ali-jaber/surah-112.mp3" },
+      { name: "سورة الفلق", src: "/audio/ali-jaber/surah-113.mp3" },
+      { name: "سورة الناس", src: "/audio/ali-jaber/surah-114.mp3" },
+      { name: "سورة الفيل", src: "/audio/ali-jaber/surah-105.mp3" },
+      { name: "سورة قريش", src: "/audio/ali-jaber/surah-106.mp3" },
+      { name: "سورة الماعون", src: "/audio/ali-jaber/surah-107.mp3" },
+      { name: "سورة الكوثر", src: "/audio/ali-jaber/surah-108.mp3" },
+      { name: "سورة الكافرون", src: "/audio/ali-jaber/surah-109.mp3" },
+      { name: "سورة النصر", src: "/audio/ali-jaber/surah-110.mp3" },
+      { name: "سورة المسد", src: "/audio/ali-jaber/surah-111.mp3" },
     ],
   },
+  television: [
+    {
+      name: "طاش ما طاش",
+      clips: [
+        { title: "سالفة الراديو", id: "IEkqdQKkvr0" },
+        { title: "أبو زنيفر والشكاوى", id: "X7dBp_lk-Ho" },
+      ],
+    },
+    {
+      name: "الحيالة",
+      clips: [
+        { title: "دواس وسلامة", id: "ybtTG1g_Ero" },
+        { title: "دروس في الغزل", id: "d5QoqKiyiDg" },
+      ],
+    },
+    {
+      name: "درب الزلق",
+      clips: [
+        { title: "الفلوس أهم مني؟", id: "MOq1Igneoak" },
+        { title: "الفزعة لحسين", id: "-Kt_2Z365Do" },
+      ],
+    },
+    {
+      name: "خالتي قماشة",
+      clips: [
+        { title: "قماشة والبيت", id: "ucVZ6skBQww" },
+        { title: "المشهد الأخير", id: "nSnkjZSTFvE" },
+      ],
+    },
+    {
+      name: "بيني وبينك",
+      clips: [
+        { title: "الجزء الثالث، الحلقة الأولى", id: "8US8Xw_hea4" },
+        { title: "الجزء الرابع، الحلقة الثانية", id: "aCwkBHBbOaw" },
+      ],
+    },
+    {
+      name: "أبو الملايين",
+      clips: [
+        { title: "غرفة التحقيق", id: "nA9O5EFyxXo" },
+        { title: "وضّاح والملايين", id: "fACJC4pjvzo" },
+      ],
+    },
+  ],
   ui: {
+    tv: "تلفزيون الطيّبين",
+    switchClip: "مقطع ثاني",
+    watch: "شاهد على يوتيوب",
+    nextChannel: "القناة التالية",
+    prevChannel: "القناة السابقة",
+    tvPrivacy:
+      "عند فتح التلفزيون، تُحمّل صور المقاطع من يوتيوب. المشاهدة تفتح في يوتيوب وتخضع لسياسة الخصوصية عندهم.",
     radioPause: "إيقاف التلاوة مؤقتًا",
     radioResume: "متابعة التلاوة",
     radioNext: "السورة التالية",
@@ -253,8 +304,10 @@ export const config = {
     radio: "راديو المجلس",
     coffee: "صبّ القهوة",
     door: "افتح الباب أو سكّره",
+    howAudio:
+      "صوت الهوا والطيور يخفّ وقت التلاوة. زر الصوت يكتم المجلس والراديو مع بعض.",
     howPlay:
-      "اضغط على أهل المجلس يرحّبون فيك، واضغط على الراديو لسماع القرآن. كل ضغطة تنقلك للسورة التالية. اسحب بإصبعك عشان تلفّ حول المجلس، واضغط على الباب عشان تفتحه.",
+      "اضغط على أهل المجلس يرحّبون فيك، واضغط على الراديو لسماع القرآن. كل ضغطة تنقلك للسورة التالية. اضغط على التلفزيون ولفّ القنوات من أزراره أو اسحب على الشاشة. اضغط على صورة المقطع عشان تشاهده على يوتيوب. اسحب بإصبعك عشان تلفّ حول المجلس، واضغط على الباب عشان تفتحه.",
     tryMine: "جرّب فتح هديتك",
     part: "من",
     retryOpen: "حاول تفتحها مرّة ثانية",

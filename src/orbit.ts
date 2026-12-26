@@ -18,7 +18,9 @@ export function orbit(
   hit: T.Mesh[],
   onTap: (id: string) => void,
 ) {
-  let tour = !!options.tour;
+  let tour = !!options.tour,
+    watching = false,
+    closeup = 0;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   let spin = 0,
     start = 0,
@@ -77,13 +79,18 @@ export function orbit(
     }
     cam.updateProjectionMatrix();
   }
-  function frame(now: number, full = !!options.tour) {
+  function frame(now: number, full = !!options.tour, tv = watching) {
+    watching = tv;
     if (tour !== full) {
       tour = full;
       fit();
     }
     const dt = Math.min(50, Math.max(1, now - previous));
     previous = now;
+    closeup = reduce
+      ? Number(tv)
+      : T.MathUtils.clamp(closeup + ((tv ? 1 : -1) * dt) / 580, 0, 1);
+    if (tv) spin = 0;
     if (!fingers.size) {
       goal.yaw += spin * dt;
       spin *= Math.exp(-dt / 230);
@@ -116,9 +123,30 @@ export function orbit(
       (!world && !options.focus
         ? 1 / (1 + Math.max(0, elevation - 0.4) * 0.74)
         : 1);
+    if (cam instanceof T.PerspectiveCamera) {
+      const k = tvProgress();
+      cam.near = 0.1;
+      const width = canvas.clientWidth,
+        height = canvas.clientHeight;
+      const landscape = height <= 520 && width > height;
+      const offsetX =
+        (wide && !tour ? 0.163 : 0) * (1 - k) + (landscape ? 0.19 : 0) * k;
+      const offsetY = (landscape ? 0 : Math.min(0.145, 75 / height)) * k;
+      if (offsetX || offsetY)
+        cam.setViewOffset(
+          width,
+          height,
+          width * offsetX,
+          height * offsetY,
+          width,
+          height,
+        );
+      else if (cam.view?.enabled) cam.clearViewOffset();
+    }
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
   }
+  const tvProgress = () => closeup * closeup * (3 - 2 * closeup);
   const gap = () => {
     const [a, b] = fingers.values();
     return a && b ? a.distanceTo(b) : 0;
@@ -145,6 +173,14 @@ export function orbit(
       deltaX = e.clientX - p.x,
       deltaY = e.clientY - p.y;
     p.set(e.clientX, e.clientY);
+    if (watching) {
+      start += Math.abs(deltaX) + Math.abs(deltaY);
+      if (!sliding && start > 30 && Math.abs(deltaX) > Math.abs(deltaY)) {
+        sliding = true;
+        onTap(deltaX < 0 ? "tvNext" : "tvPrev");
+      }
+      return;
+    }
     if (fingers.size >= 2) {
       if (d > 8) zoom(gap() / d);
       spin = 0;
@@ -183,6 +219,7 @@ export function orbit(
       cam,
     );
     return ray.intersectObjects(hit, false).find(({ object }) => {
+      if (watching && !object.userData.id?.startsWith("tv")) return false;
       for (let p: T.Object3D | null = object; p; p = p.parent)
         if (!p.visible) return false;
       return true;
@@ -191,16 +228,20 @@ export function orbit(
   canvas.onpointerup = (e) => {
     if (!fingers.delete(e.pointerId)) return;
     if (e.timeStamp - lastMove > 75) spin = 0;
-    if (sliding || fingers.size || options.focus) return;
+    if (sliding || fingers.size || options.focus || (watching && start >= 12))
+      return;
     const id = pick(e);
     if (id) onTap(id);
   };
   canvas.onwheel = (e) => {
     e.preventDefault();
-    zoom(Math.exp(-e.deltaY * 0.0013));
+    if (!watching) zoom(Math.exp(-e.deltaY * 0.0013));
   };
-  canvas.ondblclick = () => reset();
+  canvas.ondblclick = () => {
+    if (!watching) reset();
+  };
   canvas.onkeydown = (e) => {
+    if (watching) return;
     const fn: Record<string, () => unknown> = {
       ArrowRight: () => turn(0.36),
       ArrowLeft: () => turn(-0.36),
@@ -216,6 +257,7 @@ export function orbit(
     }
   };
   return {
+    tvProgress,
     controls: { reset, turn, zoom, activate: onTap },
     fit,
     frame,

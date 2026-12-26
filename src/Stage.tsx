@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { config as C, type Wrap } from "../config";
+import Television from "./Television";
 import type { StageData } from "./scene";
 import { positions, motif, bottleSvg } from "./art";
 import { view, type Controls } from "./orbit";
@@ -13,6 +14,7 @@ import {
   Gift,
   Flame,
   Radio,
+  Tv,
 } from "lucide-react";
 function FlatBox({ g }: { g: Wrap }) {
   return (
@@ -241,30 +243,35 @@ export default function Stage(props: StageData) {
             ))}
           </div>
         )}
-        {!flat && !focus && !props.creating && !props.paused && (
-          <div className="keyboard-scene">
-            {(
-              [
-                ["family0", C.ui.family],
-                ["door", C.ui.door],
-                ["cat", C.ui.cat],
-                ["radio", C.ui.radio],
-                ["coffee", C.ui.coffee],
-              ] as const
-            ).map(([id, title]) => (
-              <button
-                key={id}
-                className={id}
-                aria-pressed={
-                  id === "radio" ? props.station !== null : undefined
-                }
-                onClick={() => controls.current?.activate(id)}
-              >
-                {title}
-              </button>
-            ))}
-          </div>
-        )}
+        {!props.watching &&
+          !flat &&
+          !focus &&
+          !props.creating &&
+          !props.paused && (
+            <div className="keyboard-scene">
+              {(
+                [
+                  ["family0", C.ui.family],
+                  ["door", C.ui.door],
+                  ["cat", C.ui.cat],
+                  ["radio", C.ui.radio],
+                  ["tv", C.ui.tv],
+                  ["coffee", C.ui.coffee],
+                ] as const
+              ).map(([id, title]) => (
+                <button
+                  key={id}
+                  className={id}
+                  aria-pressed={
+                    id === "radio" ? props.station !== null : undefined
+                  }
+                  onClick={() => controls.current?.activate(id)}
+                >
+                  {title}
+                </button>
+              ))}
+            </div>
+          )}
         {motion === "reveal" && (
           <div className="spray" key={props.revealId}>
             {Array.from({ length: 24 }, (_, i) => (
@@ -283,22 +290,52 @@ export default function Stage(props: StageData) {
           </div>
         )}
       </div>
-      {flat && !props.paused && !focus && !props.creating && (
-        <button
-          className="flat-radio round"
-          onClick={() => props.interact("radio")}
-          aria-label={C.ui.radio}
-          aria-pressed={props.station !== null}
-        >
-          <Radio size={20} />
-        </button>
+      {flat &&
+        !props.watching &&
+        !props.paused &&
+        !focus &&
+        !props.creating && (
+          <button
+            className="flat-radio round"
+            onClick={() => props.interact("radio")}
+            aria-label={C.ui.radio}
+            aria-pressed={props.station !== null}
+          >
+            <Radio size={20} />
+          </button>
+        )}
+      {flat &&
+        !props.watching &&
+        !props.paused &&
+        !focus &&
+        !props.creating &&
+        !tour && (
+          <button
+            className="flat-tv round"
+            onClick={() => props.interact("tv")}
+            aria-label={C.ui.tv}
+          >
+            <Tv size={20} />
+          </button>
+        )}
+      {props.watching && (
+        <Television
+          channel={props.channel}
+          clip={props.clip}
+          interact={props.interact}
+          flat={flat}
+        />
       )}
-      {tour && (
+      {tour && !props.watching && (
         <div className="tour-hud">
           <div className="tour-head">
             <button className="kicker" onClick={props.leave}>
               <ArrowRight size={18} />
               {C.ui.exitTour}
+            </button>
+            <button className="kicker" onClick={() => props.interact("tv")}>
+              <Tv size={17} />
+              {C.ui.tv}
             </button>
             <button
               className="round"

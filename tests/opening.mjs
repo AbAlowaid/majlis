@@ -30,6 +30,11 @@ try {
   };
   owner.gifts[0].message = "كل عام وأنتم بخير ".repeat(15);
   const saves = [];
+  // This room exists only in the test. Use a real page shell instead of
+  // relying on Chromium to render the 404 response for a missing room.
+  const shell = await p.request.get(base + "/");
+  assert.equal(shell.status(), 200);
+  await p.route("**/m/" + id, (route) => route.fulfill({ response: shell }));
   await p.route("**/api/room/" + id, (route) => route.fulfill({ json: owner }));
   await p.route("**/api/open/" + id, async (route) => {
     const gift = route.request().postDataJSON().gift;

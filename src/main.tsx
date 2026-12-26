@@ -47,7 +47,14 @@ import {
   type Look,
 } from "../config";
 import { api, storage, wa, url, results, story, calendar } from "./util";
-import { setSound, sound } from "./sound";
+import {
+  setSound,
+  sound,
+  startAmbience,
+  mixRadio,
+  televisionClick,
+} from "./sound";
+import "./television.css";
 import { useRadio, RadioPlayer } from "./Radio";
 import Stage from "./Stage";
 import { bottleSvg } from "./art";
@@ -307,7 +314,7 @@ function App() {
     return () => window.removeEventListener("popstate", restore);
   }, []);
   const latest = useRef<Room | undefined>(undefined),
-    muted = useRef(true),
+    resumeRadio = useRef(false),
     timer = useRef(0),
     last = useRef(0);
   const mine = storage.get("mine");
@@ -316,18 +323,30 @@ function App() {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => say(""), 3700);
   }
+  const [tv, showTV] = useState(false);
+  const [channel, tune] = useState(0);
+  const [clip, selectClip] = useState(0);
   const radio = useRadio(
     () => {
-      if (!muted.current) {
-        muted.current = true;
-        mute(true);
-        setSound(false);
-      }
+      resumeRadio.current = false;
+      setSound(true);
     },
     () => notify(C.ui.radioError),
   );
+  useEffect(() => startAmbience((active) => mute(!active)), []);
+  useEffect(() => mixRadio(radio.active), [radio.active]);
+  function openTV() {
+    radio.pause();
+    resumeRadio.current = false;
+    greet(0);
+    showTV(true);
+    televisionClick();
+  }
   function go(s = "") {
-    if (s) radio.pause();
+    if (s) {
+      radio.pause();
+      resumeRadio.current = false;
+    }
     setPage(s);
     greet(0);
 
@@ -358,7 +377,7 @@ function App() {
       if (r.open && latest.current?.open === false) {
         blast(true);
         setTimeout(() => blast(false), 2500);
-        if (!muted.current) sound("cannon");
+        sound("cannon");
       }
       latest.current = r;
       setRoom(r);
@@ -392,14 +411,14 @@ function App() {
   }, [isTrial]);
   useEffect(() => {
     function esc(e: KeyboardEvent) {
-      if (e.key === "Escape" && !busy) {
+      if (e.key === "Escape" && !busy && !tv) {
         if (!page) setTour(false);
         go();
       }
     }
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
-  }, [busy, page]);
+  }, [busy, page, tv]);
   async function run(f: () => Promise<void>) {
     if (busy) return;
     lock(true);
@@ -609,13 +628,15 @@ function App() {
   );
   const verified = !r.sitekey || !!challenge;
   function toggleAudio() {
-    if (radio.index !== null) {
-      radio.toggle();
-      return;
+    if (!quiet || radio.active) {
+      resumeRadio.current = radio.active;
+      radio.pause();
+      setSound(false);
+    } else {
+      setSound(true);
+      if (resumeRadio.current && radio.index !== null) radio.toggle();
+      resumeRadio.current = false;
     }
-    muted.current = !quiet;
-    mute(!quiet);
-    setSound(quiet);
   }
   const toolbar = (
     <header>
@@ -625,11 +646,11 @@ function App() {
         onClick={() => go(C.ui.about)}
       >
         <img alt={C.brand} src={C.logo} />
-        <span>{C.brand}</span>
       </button>
       <nav>
         <button
           className="round"
+          data-audio-control
           aria-label={quiet && !radio.active ? C.ui.unmute : C.ui.mute}
           onClick={toggleAudio}
         >
@@ -651,6 +672,7 @@ function App() {
   return (
     <main
       className={
+        (tv ? "watching " : "") +
         (tour && !page ? "touring " : "") +
         (r.open ? "night " : "") +
         (boom ? "boom " : "") +
@@ -659,13 +681,13 @@ function App() {
       }
     >
       <div className="scenery" />
-      {!page && <RadioPlayer radio={radio} />}
+      {!page && !tv && <RadioPlayer radio={radio} />}
       {!page && greeting > 0 && (
         <span className="welcome" role="status" key={greeting}>
           {C.ui.greetings[(greeting - 1) % C.ui.greetings.length]}
         </span>
       )}
-      {!page && toolbar}
+      {!page && !tv && toolbar}
       {!page && (
         <div ref={invitation} className="invitation">
           <div className="hero">
@@ -798,9 +820,29 @@ function App() {
       )}
       <Stage
         creating={page === C.ui.create}
+        channel={channel}
+        watching={tv}
+        clip={clip}
         station={radio.active ? radio.index : null}
         interact={(id) => {
+          if (tv) {
+            if (id === "tvWatch") {
+              document.querySelector<HTMLAnchorElement>(".tv-watch")?.click();
+              return;
+            }
+            televisionClick();
+            if (id === "tvClose") showTV(false);
+            if (id === "tvNext" || id === "tvPrev") {
+              const count = C.television.length;
+              tune((i) => (i + (id === "tvNext" ? 1 : -1) + count) % count);
+              selectClip(0);
+            }
+            if (id === "tvClip")
+              selectClip((i) => (i + 1) % C.television[channel].clips.length);
+            return;
+          }
           if (id === "radio") radio.next();
+          else if (id === "tv") openTV();
           else if (id.startsWith("family")) greet((v) => v + 1);
           else if (id === "coffee") notify(C.ui.greetings[2]);
         }}
@@ -1340,6 +1382,7 @@ function App() {
                 <p>{C.ui.howSend}</p>
                 <p>{C.ui.howOpen}</p>
                 <p>{C.ui.howPlay}</p>
+                <p>{C.ui.howAudio}</p>
                 <p>
                   {season.opening} · {date(r.at)}
                   {" " + C.ui.sighting}
@@ -1356,6 +1399,7 @@ function App() {
                 <p>{C.ui.privacyContent}</p>
                 <p>{C.ui.privacyKey}</p>
                 <p>{C.ui.privacyTracker}</p>
+                <p>{C.ui.tvPrivacy}</p>
                 <small>{copy.notice}</small>
               </>
             )}

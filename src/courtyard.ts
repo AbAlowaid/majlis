@@ -1,4 +1,5 @@
 import * as T from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { config } from "../config";
 import {
   fabric,
@@ -13,6 +14,7 @@ import {
   type Tools,
   type Point,
 } from "./craft";
+import { receiver } from "./crt";
 import { relatives } from "./family";
 import { texture } from "./art";
 // Woven diamonds and stepped bands, used on the central carpet and back cushions.
@@ -635,6 +637,104 @@ export function courtyard(
   sofa(0, 9.7, pi, 4);
   shadow(root, 0, 1.1, 11.7, 8.86, 0.086);
   const family = relatives(root, b, host, entrance);
+  // A wooden CRT on splayed legs. Keep the speaker and tuning controls on
+  // the case, so they still read from the side when circling the family.
+  const consoleTable = group(root, -6.39, 0.09, -3.05);
+  consoleTable.rotation.y = 0.49;
+  shadow(consoleTable, 0, 0, 3.85, 2.65);
+  const tv = group(consoleTable, 0, 0.5, 0);
+  put(consoleTable, "soft", wood, 0, 0.55, 0, 2.78, 0.2, 1.59);
+  box(consoleTable, honey, 0, 0.56, 0.79, 2.52, 0.034, 0.012);
+  box(consoleTable, wood, 0, 0.15, 0, 2.47, 0.075, 1.22);
+  for (const s of [-1, 1])
+    for (const z of [-1, 1])
+      rod(
+        tv,
+        wood,
+        [s * 1.17, -0.49, z * 0.56],
+        [s * 0.78, 0.65, z * 0.41],
+        0.085,
+      );
+  put(tv, "soft", "#733d23", 0, 1.48, 0, 2.56, 1.96, 1.42);
+  put(tv, "soft", "#cb8140", 0, 1.48, 0.157, 2.59, 1.91, 1.16);
+  put(tv, "soft", "#33221c", 0, 1.48, 0.707, 2.41, 1.75, 0.18);
+  put(tv, "soft", honey, -0.24, 1.49, 0.783, 1.868, 1.54, 0.12);
+  put(tv, "soft", "#161e1f", -0.24, 1.49, 0.815, 1.8, 1.475, 0.16);
+  const screen = texture(192, 144, (c) => {
+    const colors = [
+      "#fff5cc",
+      "#f6c453",
+      "#4dc8bf",
+      "#6eae74",
+      "#c96a97",
+      "#d55337",
+      "#506998",
+    ];
+    for (let i = 0; i < 7; i++) {
+      c.fillStyle = colors[i];
+      c.fillRect(i * 28, 0, 28, 115);
+    }
+    c.fillStyle = "#232029";
+    c.fillRect(0, 115, 192, 29);
+    c.fillStyle = "#f6ecd6";
+    c.fillRect(32, 115, 35, 29);
+    for (let i = 0; i < 144; i += 4) {
+      c.fillStyle = "#120b2430";
+      c.fillRect(0, i, 192, 1);
+    }
+    const v = c.createRadialGradient(57, 15, 0, 96, 75, 120);
+    v.addColorStop(0, "#ffffff66");
+    v.addColorStop(0.55, "#ffffff00");
+    v.addColorStop(1, "#11072299");
+    c.fillStyle = v;
+    c.fillRect(0, 0, 192, 144);
+  });
+  const tvMap = new T.CanvasTexture(screen);
+  tvMap.colorSpace = T.SRGBColorSpace;
+  const crt = new T.Mesh(
+    new RoundedBoxGeometry(1.65, 1.32, 0.16, 3, 0.08),
+    new T.MeshBasicMaterial({ map: tvMap }),
+  );
+  crt.position.set(-0.24, 1.49, 0.891);
+  tv.add(crt);
+  const controller = receiver(tv, screen, tvMap);
+  const dialTV = group(tv, 0.94, 2.01, 0.851);
+  const lowerDial = group(tv, 0.94, 1.55, 0.851);
+  const keys = [
+    target(tv, "tvWatch", -0.24, 1.49, 0.995, 1.74, 1.43, 0.08),
+    target(tv, "tvNext", 0.945, 2.04, 1.01, 0.48, 0.46, 0.08),
+    target(tv, "tvPrev", 0.945, 1.53, 1.01, 0.48, 0.49, 0.08),
+  ];
+  for (const [y, s] of [
+    [2.01, 1],
+    [1.55, -1],
+  ]) {
+    line(
+      tv,
+      ivory,
+      [
+        [0.88, y - 0.023 * s, 0.984],
+        [0.94, y + 0.034 * s, 0.984],
+        [1, y - 0.023 * s, 0.984],
+      ],
+      0.014,
+    );
+  }
+  for (const y of [1.55, 2.01]) {
+    put(tv, "metal", "#d6ab6c", 0.94, y, 0.854, 0.186, 0.118, 0.186, pi / 2);
+    put(tv, "metal", "#483226", 0.94, y, 0.92, 0.132, 0.058, 0.132, pi / 2);
+  }
+  for (const dial of [dialTV, lowerDial])
+    box(dial, ivory, 0, 0.156, 0.085, 0.021, 0.049, 0.024);
+  for (let i = 0; i < 6; i++)
+    box(tv, "#c4945e", 0.94, 0.787 + i * 0.085, 0.832, 0.355, 0.032, 0.046);
+  for (const s of [-1, 1]) {
+    const tip: Point = [s * 0.77, 3.54 - 0.13 * s, -0.23];
+    rod(tv, "#46362f", [0, 2.51, -0.22], tip, 0.027);
+    ball(tv, wood, ...tip, 0.054);
+  }
+  ball(tv, "#462e1b", 0, 2.45, -0.22, 0.28, 0.156, 0.19);
+  const tvBox = target(tv, "tv", 0, 1.58, 0.05, 2.72, 2.86, 1.74);
   const radio = group(root, 4.57, 0.095, 2.52);
   radio.rotation.y = -0.37;
   put(radio, "soft", wood, 0, 0.969, 0, 2.17, 1.54, 1.03);
@@ -785,6 +885,7 @@ export function courtyard(
   let prev = 0,
     lastPour = -4;
   return {
+    dispose: controller.dispose,
     activate(id: string, time: number) {
       if (id === "door") home.toggle();
       else if (id === "coffee") lastPour = time;
@@ -795,7 +896,20 @@ export function courtyard(
       camera: T.Camera,
       reduced: boolean,
       station: number | null,
+      channel: number,
+      clip: number,
+      watching: boolean,
+      progress: number,
     ) {
+      // Cut away the foreground coffee service as the camera passes it.
+      tray.visible = progress < 0.69;
+      tvBox.visible = !watching;
+      for (const key of keys) key.visible = watching;
+      controller.broadcast(channel, clip, watching);
+      controller.focus(camera, progress);
+      const angle = -channel * ((2 * pi) / config.television.length);
+      dialTV.rotation.z += (angle - dialTV.rotation.z) * (reduced ? 1 : 0.35);
+      lowerDial.rotation.z = -dialTV.rotation.z;
       home.update(camera, Math.min(0.15, t - prev), reduced);
       prev = t;
       family.animate(t, reduced);
