@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { config as C } from "../config";
 import { api } from "./util";
 interface Dashboard {
+  official: boolean;
   counts: Record<string, number>;
   settings: Record<string, string>;
   reports: { id: string; name: string; sender: string; message?: string }[];
@@ -12,10 +13,15 @@ export default function Admin() {
     [data, set] = useState<Dashboard>(),
     [note, say] = useState(""),
     [busy, wait] = useState(false);
-  async function submit(body: object) {
+  async function submit(body: { action?: string; id?: string }) {
     wait(true);
     try {
-      set(await api("admin", body, key));
+      const result = await api("admin", body, key);
+      if (body.action === "brand") {
+        location.assign("/m/" + result.id + "#brand=" + result.secret);
+        return;
+      }
+      set(result);
       say(C.ui.refreshed);
     } catch (e) {
       say((e as Error).message);
@@ -64,6 +70,15 @@ export default function Admin() {
               <a href="/">{C.ui.home}</a>
               <button onClick={() => location.reload()}>{C.ui.logout}</button>
             </div>
+            {data.official && (
+              <button
+                className="line"
+                disabled={busy}
+                onClick={() => submit({ action: "brand" })}
+              >
+                {C.ui.officialRoom.replace("{brand}", C.brand)}
+              </button>
+            )}
             {c && (
               <div className="stats">
                 {[

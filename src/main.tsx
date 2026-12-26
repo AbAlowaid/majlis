@@ -69,7 +69,13 @@ if (initial && /^[a-f0-9]{32}$/.test(id) && /^[a-f0-9]{32}$/.test(initial)) {
   storage.put("mine", id);
   history.replaceState(null, "", location.pathname);
 }
-const secret = initial || (/^[a-f0-9]{32}$/.test(id) ? storage.get(id) : "");
+const brandAccess =
+  /^[a-f0-9]{32}$/.test(id) && /^#brand=[a-f0-9]{32}$/.test(location.hash)
+    ? location.hash.slice(7)
+    : "";
+if (brandAccess) history.replaceState(null, "", location.pathname);
+const secret =
+  brandAccess || initial || (/^[a-f0-9]{32}$/.test(id) ? storage.get(id) : "");
 
 const date = (ms: number) =>
   new Date(ms).toLocaleString("ar-SA-u-ca-gregory-nu-latn", {
@@ -665,14 +671,16 @@ function App() {
           <div className="hero">
             {r.season === "eid" && <strong>{season.headline}</strong>}
             <div className="hero-tools">
-              <button className="kicker" onClick={() => go(C.ui.inbox)}>
+              <button
+                className="kicker"
+                onClick={() =>
+                  r.official && !n && !r.owner ? give() : go(C.ui.inbox)
+                }
+              >
                 <Present size={17} />
-                {n}{" "}
-                {n === 1
-                  ? C.ui.gift
-                  : n > 2 && n <= 10
-                    ? C.ui.gifts
-                    : C.ui.gift}{" "}
+                {r.official && !n && !r.owner
+                  ? C.ui.firstGift
+                  : n + " " + (n > 2 && n <= 10 ? C.ui.gifts : C.ui.gift)}{" "}
                 <ChevronLeft size={14} />
               </button>
               <button
@@ -971,6 +979,9 @@ function App() {
                 />
                 <small dir="ltr">{message.length} / 280</small>
                 {r.demo && <small>{C.ui.demoHint}</small>}
+                {r.official && (
+                  <small>{C.ui.officialNote.replace("{brand}", C.brand)}</small>
+                )}
                 <label>
                   {C.ui.name}
                   <input
@@ -1118,7 +1129,7 @@ function App() {
                     </small>
                   </>
                 )}
-                {r.owner && (
+                {r.owner && !r.official && (
                   <>
                     <hr />
                     <p>
@@ -1151,9 +1162,11 @@ function App() {
                 <Button cls="line" click={() => go(C.ui.inbox)}>
                   {C.ui.manageGifts}
                 </Button>
-                <Button cls="danger" click={() => go(C.ui.deleteRoom)}>
-                  {C.ui.deleteAll}
-                </Button>
+                {!r.official && (
+                  <Button cls="danger" click={() => go(C.ui.deleteRoom)}>
+                    {C.ui.deleteAll}
+                  </Button>
+                )}
               </>
             )}
             {page === C.ui.inbox && (

@@ -315,6 +315,9 @@ export const config = {
     full: "اكتمل المجلس",
     openGifts: "افتح هداياك",
     shareRoom: "شارك مجلسك",
+    officialRoom: "إدارة مجلس {brand}",
+    officialNote: "هديتك بتوصل لفريق {brand}، واسمك بيظهر لكل زوّار المجلس.",
+    firstGift: "كن أول من يهدي",
     demo: "مجلس تجريبي",
     manageRoom: "إدارة المجلس",
     manage: "إدارة",
@@ -398,7 +401,7 @@ export const config = {
     twitter: "إكس",
     howItWorks: "كيف يشتغل المجلس؟",
     discover: "تعرّف على العطور",
-    storeEmpty: "بيانات تجريبية، روابط المتجر ما تفعّلت للحين.",
+    storeEmpty: "روابط المتجر غير متاحة حاليًا.",
     refreshed: "تم تحديث البيانات",
     password: "كلمة السر",
     login: "دخول",
@@ -491,6 +494,7 @@ export type Room = Look & {
   at: number;
   owner: boolean;
   demo: boolean;
+  official: boolean;
   local: boolean;
   trialAvailable?: boolean;
   sitekey: string;

@@ -76,6 +76,27 @@ function defaults() {
   };
 }
 const demoId = "example";
+const brandMarker = "official";
+
+// The official room has its own revocable owner token, never the admin password.
+async function brandToken(password: string, id: string) {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(password),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const bytes = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    encoder.encode("majlis:owner:" + id),
+  );
+  return Array.from(new Uint8Array(bytes, 0, 16), (b) =>
+    b.toString(16).padStart(2, "0"),
+  ).join("");
+}
 async function route(req: Request, env: Env) {
   const u = new URL(req.url),
     path = u.pathname,
@@ -91,7 +112,9 @@ async function route(req: Request, env: Env) {
   const rows = async (q: string, ...params: unknown[]) =>
     (await sql(q, ...params).all<RecordRow>()).results;
   const roomById = async (id: string) => {
+    if (id === demoId && !local) return null;
     const room = await first("SELECT * FROM rooms WHERE id=?", id);
+    if (room?.secret === brandMarker) room.name = C.brand;
     if (room && id === demoId) room.name = C.copy.demoName;
     return room;
   };
@@ -116,6 +139,39 @@ async function route(req: Request, env: Env) {
       expires: own.expires ?? base.expires,
     };
   };
+  // Keep the public identifier in settings so concurrent first visits and
+  // subsequent deployments share one persistent room per season.
+  async function officialRoom() {
+    const k = "home:" + C.season;
+    const lookup = () =>
+      first(
+        "SELECT rooms.* FROM rooms JOIN settings ON rooms.id=settings.value WHERE settings.key=? AND rooms.secret=?",
+        k,
+        brandMarker,
+      );
+    let room = await lookup();
+    if (!room) {
+      await db.batch([
+        sql(
+          "INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO NOTHING",
+          k,
+          token(),
+        ),
+        sql(
+          "INSERT INTO rooms SELECT value,?,?,?,4,0,0,?,0 FROM settings WHERE key=? ON CONFLICT(id) DO NOTHING",
+          brandMarker,
+          C.brand,
+          C.season,
+          now,
+          k,
+        ),
+      ]);
+      room = await lookup();
+    }
+    requireOk(room, C.ui.failed, 500);
+    room.name = C.brand;
+    return room;
+  }
   const ip = req.headers.get("CF-Connecting-IP") || "local";
   async function limit(kind: string, max: number, seconds = 60) {
     const span = seconds * 1000,
@@ -129,6 +185,8 @@ async function route(req: Request, env: Env) {
     requireOk(r && r.hits <= max, C.ui.slowDown, 429);
     if (r.hits === 1) await sql("DELETE FROM limits WHERE until<?", now).run();
   }
+  if (!local && path === "/m/example")
+    return Response.redirect(new URL("/", u).href, 302);
   if (path.startsWith("/go/")) {
     const [, , num, place] = path.split("/");
     const i = index(Number(num), C.perfumes);
@@ -151,6 +209,7 @@ async function route(req: Request, env: Env) {
     return Response.redirect(dest.toString(), 302);
   }
   if (path.startsWith("/og/")) {
+    if (!local && path === "/og/home.png") return og(C.brand);
     const r = await roomById(path.slice(4).replace(/\.png$/, ""));
     requireOk(r, C.ui.missing, 404);
     return og(r.name);
@@ -174,7 +233,7 @@ async function route(req: Request, env: Env) {
     );
     const image = r
       ? new URL("/og/" + r.id + ".png", C.domain || u.origin)
-      : new URL("/majlis-3d.webp", u);
+      : new URL(local ? "/majlis-3d.webp" : "/og/home.png", u);
     html = html.replace(
       /<title>.*?<\/title>/,
       () =>
@@ -255,6 +314,14 @@ async function route(req: Request, env: Env) {
       C.ui.invalidPassword,
       403,
     );
+    if (b.action === "brand") {
+      requireOk(!local && env.ADMIN_PASSWORD, C.ui.denied, 403);
+      const room = await officialRoom();
+      return json({
+        id: room.id,
+        secret: await brandToken(env.ADMIN_PASSWORD, room.id),
+      });
+    }
     if (b.action === "save") {
       const values = {
         ramadan: sunset(b.ramadan),
@@ -292,8 +359,9 @@ async function route(req: Request, env: Env) {
       if (now < Date.parse(settings[r.season as Season])) delete r.message;
     });
     const counts = await first(
-      "SELECT (SELECT count(*) FROM rooms WHERE id<>?) rooms,(SELECT count(*) FROM gifts WHERE room<>?) gifts,(SELECT coalesce(sum(hits),0) FROM clicks) clicks,(SELECT count(*) FROM rooms WHERE converted=1) conversions",
+      "SELECT (SELECT count(*) FROM rooms WHERE id<>? AND secret<>?) rooms,(SELECT count(*) FROM gifts WHERE room<>?) gifts,(SELECT coalesce(sum(hits),0) FROM clicks) clicks,(SELECT count(*) FROM rooms WHERE converted=1) conversions",
       demoId,
+      brandMarker,
       demoId,
     );
     const top = await rows(
@@ -304,7 +372,7 @@ async function route(req: Request, env: Env) {
       now,
       Date.parse(settings.eid),
     );
-    return json({ settings, counts, reports, top });
+    return json({ settings, counts, reports, top, official: !local });
   }
   if (path === "/api/create" && post) {
     await limit("create", 8);
@@ -339,7 +407,8 @@ async function route(req: Request, env: Env) {
     return json({ id, secret });
   }
   const [, , action, id] = path.split("/");
-  const demo = action === "home" || id === demoId;
+  const home = path === "/api/home";
+  const demo = local && (home || id === demoId);
   if (demo && !(await roomById(demoId))) {
     await db.batch([
       sql(
@@ -368,9 +437,17 @@ async function route(req: Request, env: Env) {
       ),
     ]);
   }
-  const r = await roomById(demo ? demoId : id || "");
+  const r =
+    home && !local
+      ? await officialRoom()
+      : await roomById(demo ? demoId : id || "");
   requireOk(r, C.ui.notFound, 404);
-  const owner = !demo && r.secret === key;
+  const official = r.secret === brandMarker;
+  const owner = official
+    ? !!env.ADMIN_PASSWORD &&
+      !!auth &&
+      auth === (await brandToken(env.ADMIN_PASSWORD, r.id))
+    : !demo && r.secret === key;
   const season: Season = demo ? C.season : r.season;
   const at = Date.parse(conf[season]);
   const preview = local && demo && u.searchParams.get("preview") === "1";
@@ -420,6 +497,7 @@ async function route(req: Request, env: Env) {
       outfit: r.outfit,
       hair: r.hair,
       owner,
+      official,
       demo,
       season,
       local,
@@ -482,6 +560,7 @@ async function route(req: Request, env: Env) {
   }
   requireOk(owner, C.ui.denied, 403);
   if (action === "delete") {
+    requireOk(!official, C.ui.denied, 403);
     await sql("DELETE FROM rooms WHERE id=?", r.id).run();
   } else if (action === "remove") {
     await sql("DELETE FROM gifts WHERE id=? AND room=?", b.gift, r.id).run();

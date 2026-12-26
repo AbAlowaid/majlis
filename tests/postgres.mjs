@@ -78,7 +78,32 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
   const home = await locked.json();
   assert.equal(home.open, false);
   assert.equal(home.local, false);
-  assert.ok(home.gifts.length > 0);
+  assert.equal(home.demo, false);
+  assert.equal(home.official, true);
+  assert.equal(home.name, "جزل");
+  assert.deepEqual(home.gifts, []);
+  const production = async (path, token = "", body, expected = 200) => {
+    const res = await worker.fetch(
+      new Request("https://majlis.example/api/" + path, {
+        method: body ? "POST" : "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + token,
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      }),
+      env,
+    );
+    assert.equal(res.status, expected, path);
+    return res.json();
+  };
+  await production("admin", "wrong", { action: "brand" }, 403);
+  const official = await production("admin", admin, { action: "brand" });
+  assert.equal(official.id, home.id);
+  assert.notEqual(official.secret, admin);
+  assert.match(official.secret, /^[a-f0-9]{32}$/);
+  await production("delete/" + home.id, official.secret, {}, 403);
+  assert.equal((await production("admin", admin, {})).counts.rooms, 0);
   const look = { name: "محمد", avatar: 0, outfit: 1, hair: 2 };
   const { id, secret } = await request("create", look);
   const gift = {
@@ -91,6 +116,17 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
     ribbon: 1,
     extra: 0,
   };
+  await production("send/" + home.id, "", gift, 403);
+  // Local verification bypass is used only for the write in this isolated database.
+  await request("send/" + home.id, gift);
+  for (const auth of ["", official.secret]) {
+    const saved = await production("home?preview=1", auth);
+    assert.equal(saved.owner, !!auth);
+    assert.equal(saved.open, false);
+    assert.equal(saved.gifts.length, 1);
+    assert.equal(saved.gifts[0].sender, gift.sender);
+    assert.ok(!("message" in saved.gifts[0]) && !("perfume" in saved.gifts[0]));
+  }
   const { claim } = await request("send/" + id, gift);
   const sender = await request("create", { ...look, claim });
   const room = () => request("room/" + id + "?preview=1", undefined, secret);
@@ -120,6 +156,13 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
   const unlocked = await schedule("2020-01-01");
   assert.equal(unlocked.top[0].perfume, 2);
   assert.equal(unlocked.counts.clicks, 2);
+  assert.equal((await production("home")).gifts[0].message, undefined);
+  const received = await production("room/" + home.id, official.secret);
+  assert.equal(received.gifts[0].message, gift.message);
+  await production("remove/" + home.id, official.secret, {
+    gift: received.gifts[0].id,
+  });
+  assert.deepEqual((await production("home")).gifts, []);
   const revealed = (await room()).gifts[0];
   assert.equal(revealed.reply, sender.id);
   assert.equal(revealed.message, gift.message);

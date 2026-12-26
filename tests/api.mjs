@@ -166,6 +166,27 @@ test("production mode rejects demo unlock and fails closed without Turnstile", a
     assert.equal(trial.status, 404);
     const r = await (await fetch(url + "/api/home?preview=1")).json();
     assert.equal(r.local, false);
+    assert.equal(r.demo, false);
+    assert.equal(r.official, true);
+    assert.match(r.id, /^[a-f0-9]{32}$/);
+    assert.deepEqual(r.gifts, []);
+    for (const path of ["/api/room/example", "/og/example.png"]) {
+      assert.equal((await fetch(url + path)).status, 404);
+    }
+    assert.equal(
+      (await fetch(url + "/m/example", { redirect: "manual" })).status,
+      302,
+    );
+    const sample = await request("home");
+    assert.equal(sample.demo, true);
+    assert.equal(sample.gifts.length, config.copy.demoSenders.length);
+    assert.equal((await (await fetch(url + "/api/home")).json()).id, r.id);
+    const result = await fetch(url + "/api/send/example", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(gift),
+    });
+    assert.equal(result.status, 404);
     assert.equal(r.open, false);
     assert.ok(r.gifts.every((g) => !("message" in g) && !("perfume" in g)));
     const post = await fetch(url + "/api/create", {
