@@ -16,10 +16,20 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
       "utf8",
     ),
   );
+  await pg.exec(
+    await readFile(
+      "supabase/migrations/20261227000100_verified_gifts.sql",
+      "utf8",
+    ),
+  );
   for (const role of ["anon", "authenticated"]) {
     await pg.exec("set role " + role);
     await assert.rejects(
       pg.query("select * from majlis.gifts"),
+      /permission denied/,
+    );
+    await assert.rejects(
+      pg.query("select * from majlis.participants"),
       /permission denied/,
     );
     await pg.exec("reset role");
@@ -53,6 +63,7 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
     LOCAL_PREVIEW: "1",
     ASSETS: { fetch: () => new Response("<title>Majlis</title>") },
   };
+  let session = "";
   async function request(path, body, key = "", status = 200) {
     const r = await worker.fetch(
       new Request("http://localhost/api/" + path, {
@@ -60,6 +71,8 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
         body: body ? JSON.stringify(body) : undefined,
         headers: {
           "Content-Type": "application/json",
+          cookie: "__Host-majlis=" + session,
+          "CF-Connecting-IP": session || "local",
           Authorization: "Bearer " + key,
         },
       }),
@@ -181,4 +194,48 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
   assert.equal((await room()).gifts[0].opened, 1);
   await request("delete/" + id, {}, secret);
   await request("room/" + id, undefined, "", 404);
+  env.GOOGLE_CLIENT_ID = "test.apps.googleusercontent.com";
+  await request("create", look, "", 401);
+  await request("send/" + sender.id, gift, "", 401);
+  await request("login", { credential: "bad" }, "", 401);
+  const signIn = async (uid) => {
+    session = randomUUID();
+    const { createHash } = await import("node:crypto");
+    await query("INSERT INTO majlis.sessions VALUES($1,$2,$3)", [
+      createHash("sha256").update(session).digest("hex"),
+      uid,
+      Date.now() + 100000,
+    ]);
+    await request("contact", {
+      name: "محمد",
+      city: "الرياض",
+      phone: "0501234567",
+      marketing: false,
+    });
+  };
+  await signIn("owner");
+  const sid = session;
+  const win = await request("create", look);
+  await request("send/" + win.id, gift, "", 403);
+  await request("claim/" + win.id, {}, "", 409);
+  for (let i = 0; i < 30; i++) {
+    await signIn("guest" + i);
+    await request("send/" + win.id, gift);
+    await request("send/" + win.id, { ...gift, sender: "بديل" }, "", 409);
+  }
+  await request("claim/" + win.id, {}, "", 403);
+  session = "";
+  const visitor = await request("room/" + win.id);
+  assert.equal(visitor.account.count, 30);
+  assert.equal(visitor.account.participant, null);
+  assert(!JSON.stringify(visitor).includes("501234567"));
+  session = sid;
+  const voucher = await request("claim/" + win.id, {});
+  assert.equal((await request("claim/" + win.id, {})).code, voucher.code);
+  const reward = (await request("admin", {}, admin)).rewards[0];
+  assert.equal(reward.code, voucher.code);
+  await request("admin", { action: "redeem", id: voucher.code }, admin);
+  await request("admin", { action: "redeem", id: voucher.code }, admin, 409);
+  await request("logout", {});
+  assert.equal((await request("room/" + win.id)).owner, false);
 });

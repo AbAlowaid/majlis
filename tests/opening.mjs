@@ -71,7 +71,9 @@ try {
     assert.equal(await scene.getAttribute("data-last-action"), name);
   };
   await tapObject(96, 244, "family0");
-  await p.locator(".welcome").waitFor();
+  await p.locator(".family-editor").waitFor();
+  await p.locator(".paneltitle button").first().tap();
+  await p.waitForTimeout(1000);
   await tapObject(195, 190, "door");
   await p.waitForTimeout(740);
   await p.screenshot({ path: "qa/open-door.png" });

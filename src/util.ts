@@ -88,7 +88,7 @@ export function results(gifts: Gift[]) {
     C.ui.most + " " + rank(p.map((x) => x.name))[0],
     C.ui.taste +
       " " +
-      rank(p.flatMap((x) => x.notes))
+      rank(p.flatMap((x) => (x.notes.length ? x.notes : [x.name])))
         .slice(0, 2)
         .join(" " + C.ui.and),
   ];

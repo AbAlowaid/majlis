@@ -959,9 +959,12 @@ export function courtyard(
       display: HTMLDivElement | null,
       width: number,
       height: number,
+      portrait = false,
     ) {
       // Cut away the foreground coffee service as the camera passes it.
-      tray.visible = progress < 0.69;
+      dates.visible = !portrait;
+      consoleTable.visible = !portrait;
+      tray.visible = !portrait && progress < 0.69;
       tvBox.visible = !watching;
       for (const key of keys) key.visible = watching;
       controller.broadcast(channel, clip, watching && !display);

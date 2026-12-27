@@ -134,6 +134,172 @@ export function perfumeModel(item: Item, color: number, trophy = false) {
     return mesh;
   }
   const black = gloss(trophy ? "#c57b11" : "#0b090e");
+  const shape = item.shape;
+  const bundles: Record<string, number[]> = {
+    events: [1, 10, 2],
+    musks: [17, 19, 20, 18],
+    trio: [3, 4, 5],
+    gardenDuo: [4, 3],
+    loveDuo: [4, 5],
+    four: [3, 4, 6, 5],
+  };
+  const set = bundles[shape];
+  if (set) {
+    const k = set.length === 4 ? 0.5 : set.length === 3 ? 0.64 : 0.84;
+    set.forEach((idx, j) => {
+      const bottle = perfumeModel(C.perfumes[idx], color);
+      bottle.scale.setScalar(k);
+      bottle.position.set((j - (set.length - 1) / 2) * k * 0.84, 0, 0);
+      body.add(bottle);
+    });
+    return body;
+  }
+  const tint = (base: string) => (color ? C.bottles[color] : base);
+  function tube(
+    mat: T.Material,
+    y: number,
+    h: number,
+    r: number,
+    top = r,
+    edges = 40,
+  ) {
+    const mesh = new T.Mesh(new T.CylinderGeometry(top, r, h, edges), mat);
+    mesh.position.y = y + h / 2;
+    body.add(mesh);
+    return mesh;
+  }
+  if (shape.endsWith("Oil")) {
+    const metal = gloss(
+      (
+        {
+          blackOil: "#151316",
+          copperOil: "#b25c31",
+          silverOil: "#aaa7a4",
+        } as Record<string, string>
+      )[shape] || "#e2a039",
+    );
+    const liquid = gloss(
+      tint(
+        shape === "goldOil"
+          ? "#ee9c12"
+          : shape === "vipOil"
+            ? "#f9da94"
+            : "#f1dfc7",
+      ),
+    );
+    tube(liquid, 0.09, 1.03, 0.238, 0.238, 12);
+    tube(gloss("#f7e3ca", true), 0, 1.16, 0.292, 0.292, 12);
+    tube(metal, 1.12, 0.61, 0.265);
+    for (const y of [1.13, 1.46, 1.62, 1.71]) tube(metal, y, 0.045, 0.292);
+    return body;
+  }
+  if (shape === "cream") {
+    const gold = gloss("#ce8221");
+    tube(gloss(tint("#eddabd")), 0.05, 0.62, 0.54, 0.54, 12);
+    tube(gloss("#f7e3ca", true), 0, 0.76, 0.595, 0.595, 12);
+    tube(gold, 0.73, 0.15, 0.56, 0.38);
+    tube(gold, 0.88, 0.48, 0.38);
+    for (const y of [0.86, 1.28]) tube(gold, y, 0.08, 0.442);
+    turn(gloss("#ffe5b8"), [
+      [0, 1.36],
+      [0.06, 1.36],
+      [0.19, 1.56],
+      [0.17, 1.64],
+      [0, 1.82],
+    ]);
+    return body;
+  }
+  if (shape === "refill") {
+    for (const [i, c] of ["#155383", "#e5afb9", "#121216"].entries()) {
+      const atom = new T.Group();
+      body.add(atom);
+      const paint = gloss(tint(c));
+      const part = (mat: T.Material, y: number, h: number, r: number) => {
+        const t = tube(mat, y, h, r);
+        atom.add(t);
+        return t;
+      };
+      part(paint, 0, 1.06, 0.208);
+      part(gloss("#c89556"), 1.06, 0.055, 0.202);
+      part(
+        i ? paint : gloss("#c89556"),
+        1.115,
+        i ? 0.47 : 0.25,
+        i ? 0.208 : 0.15,
+      );
+      if (!i) part(black, 1.365, 0.12, 0.074);
+      const window = part(black, 0.26, 0.57, 0.068);
+      window.position.z = 0.155;
+      atom.position.x = (i - 1) * 0.54;
+      atom.rotation.z = (1 - i) * 0.09;
+    }
+    return body;
+  }
+  if (shape === "oud") {
+    const brass = gloss(tint("#9a5321"));
+    turn(brass, [
+      [0, 0],
+      [0.45, 0],
+      [0.5, 0.06],
+      [0.24, 0.28],
+      [0.32, 0.38],
+      [0.64, 0.57],
+      [0.7, 0.87],
+      [0.74, 0.91],
+      [0.66, 0.93],
+      [0.59, 0.74],
+      [0, 0.73],
+    ]);
+    for (let i = 0; i < 13; i++) {
+      const chip = tube(
+        gloss(["#341f16", "#704323", "#502917"][i % 3]),
+        0.71,
+        0.34 + (i % 4) * 0.1,
+        0.092,
+        0.052,
+        5,
+      );
+      chip.position.x = 0.41 * Math.cos(i * 2.4);
+      chip.position.z = 0.35 * Math.sin(i * 2.4);
+      chip.rotation.z = Math.cos(i) * 0.94;
+    }
+    return body;
+  }
+  if (shape === "mist" || shape === "spray") {
+    const mist = shape === "mist";
+    const coat = gloss(tint(mist ? "#141319" : "#f29831"));
+    turn(coat, [
+      [0, 0],
+      [0.29, 0],
+      [0.305, 0.04],
+      [0.305, mist ? 0.96 : 1.23],
+      [mist ? 0.19 : 0.305, mist ? 1.07 : 1.25],
+      [0, mist ? 1.07 : 1.25],
+    ]);
+    if (!mist) tube(black, 1.25, 0.52, 0.305);
+    else {
+      tube(black, 1.04, 0.27, 0.17);
+      tube(black, 1.31, 0.29, 0.11);
+      const nozzle = new T.Mesh(new T.BoxGeometry(0.64, 0.17, 0.22), black);
+      nozzle.position.set(0.07, 1.63, 0);
+      body.add(nozzle);
+      const trigger = tube(black, 1.24, 0.37, 0.047);
+      trigger.position.x = 0.245;
+      trigger.rotation.z = 0.48;
+    }
+    const stamp = new T.Mesh(
+      new T.CylinderGeometry(0.309, 0.309, 0.58, 32, 1, true, -0.71, 1.42),
+      artwork({
+        ...item,
+        shape: mist ? "medallion" : "slim",
+        print: mist ? "" : "دوبامين",
+        ink: mist ? "#eabb55" : "#231919",
+      }),
+    );
+    stamp.position.y = mist ? 0.68 : 0.72;
+    body.add(stamp);
+    return body;
+  }
   const art = artwork(item);
   if (item.shape === "round") {
     const coat = gloss(trophy ? "#d38308" : C.bottles[color]);

@@ -1,3 +1,5 @@
+import { verifyGoogle } from "./identity";
+import { platinumAt } from "../config";
 import SunCalc from "suncalc";
 import { config as C, type Season } from "../config";
 import { escape, og } from "./og";
@@ -5,6 +7,7 @@ interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
   LOCAL_PREVIEW?: string;
+  GOOGLE_CLIENT_ID?: string;
   ADMIN_PASSWORD?: string;
   TURNSTILE_SECRET?: string;
   TURNSTILE_SITE_KEY?: string;
@@ -251,10 +254,11 @@ async function route(req: Request, env: Env) {
         "content-type": "text/html;charset=utf-8",
         "cache-control": "no-store",
         "x-robots-tag": "noindex,nofollow",
-        "referrer-policy": "no-referrer",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "cross-origin-opener-policy": "same-origin-allow-popups",
         "x-content-type-options": "nosniff",
         "content-security-policy":
-          "default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com; connect-src 'self' https://challenges.cloudflare.com; img-src 'self' https: blob: data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+          "default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client https://challenges.cloudflare.com https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; frame-src https://accounts.google.com/gsi/ https://challenges.cloudflare.com https://www.youtube-nocookie.com; connect-src 'self' https://accounts.google.com/gsi/ https://challenges.cloudflare.com; img-src 'self' https: blob: data:; style-src 'self' https://accounts.google.com/gsi/style 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
       },
     });
   }
@@ -334,6 +338,105 @@ async function route(req: Request, env: Env) {
   }
   const auth = req.headers.get("Authorization")?.replace(/^Bearer /, "") || "";
   const key = await hash(auth);
+  const client = env.GOOGLE_CLIENT_ID || "";
+  const cookie = (name: string) =>
+    req.headers
+      .get("cookie")
+      ?.split(/;\s*/)
+      .find((x) => x.startsWith("__Host-" + name + "="))
+      ?.split("=")[1] || "";
+  const setCookie = (
+    name: string,
+    value: string,
+    age: number,
+    body: object = {},
+  ) => {
+    const res = json(body);
+    res.headers.set(
+      "set-cookie",
+      "__Host-" +
+        name +
+        "=" +
+        value +
+        "; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=" +
+        age,
+    );
+    return res;
+  };
+  const session =
+    client && cookie("majlis") ? await hash(cookie("majlis")) : "";
+  const uid: string = session
+    ? (
+        await first(
+          "SELECT uid FROM sessions WHERE key=? AND expires>?",
+          session,
+          now,
+        )
+      )?.uid || ""
+    : "";
+  const participant = uid
+    ? await first(
+        "SELECT name,city,phone,marketing FROM participants WHERE uid=?",
+        uid,
+      )
+    : null;
+  if (client && post && path === "/api/nonce") {
+    await limit("nonce", 40);
+    const nonce = token();
+    return setCookie("login", nonce, 600, { nonce });
+  }
+  if (client && post && path === "/api/login") {
+    await limit("login", 15);
+    requireOk(
+      typeof b.credential === "string" && cookie("login"),
+      "أعد تسجيل الدخول",
+      401,
+    );
+    const subject = await verifyGoogle(
+      b.credential,
+      client,
+      cookie("login"),
+    ).catch(() => "");
+    requireOk(subject, "تعذر التحقق من حساب Google", 401);
+    const sid = token() + token(),
+      age = 30 * 86400;
+    await db.batch([
+      sql("DELETE FROM sessions WHERE expires<=? OR key=?", now, session),
+      sql(
+        "INSERT INTO sessions VALUES(?,?,?)",
+        await hash(sid),
+        await hash("google:" + subject),
+        now + age * 1000,
+      ),
+    ]);
+    return setCookie("majlis", sid, age);
+  }
+  if (client && post && path === "/api/logout") {
+    await sql("DELETE FROM sessions WHERE key=?", session).run();
+    return setCookie("majlis", "", 0);
+  }
+  if (client && post && path === "/api/contact") {
+    requireOk(uid, C.ui.denied, 401);
+    const phone = clean(b.phone, 24)
+      .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 1632))
+      .replace(/[ ()-]/g, "")
+      .replace(/^(?:00966|0)(?=5)/, "+966");
+    requireOk(
+      /^\+[1-9]\d{7,14}$/.test(phone) &&
+        (!phone.startsWith("+966") || /^\+9665\d{8}$/.test(phone)),
+      "أدخل رقم جوال صحيح مع مفتاح الدولة",
+    );
+    await sql(
+      "INSERT INTO participants VALUES(?,?,?,?,?,?) ON CONFLICT(uid) DO UPDATE SET name=excluded.name,city=excluded.city,phone=excluded.phone,marketing=excluded.marketing,updated=excluded.updated",
+      uid,
+      clean(b.name, 24),
+      phone,
+      clean(b.city, 50),
+      Number(b.marketing === true),
+      now,
+    ).run();
+    return json({ ok: true });
+  }
   const conf = await options();
   if (path === "/api/admin" && post) {
     await limit("admin", 18);
@@ -400,9 +503,25 @@ async function route(req: Request, env: Env) {
       now,
       Date.parse(settings.eid),
     );
-    return json({ settings, counts, reports, top, official: !local });
+    if (client && b.action === "redeem") {
+      requireOk(typeof b.id === "string");
+      const updated = await first(
+        "UPDATE rewards SET redeemed=? WHERE code=? AND redeemed IS NULL AND (SELECT count(*) FROM entries e JOIN gifts g ON g.id=e.gift WHERE e.room=rewards.room AND e.uid<>rewards.uid)>=? RETURNING code",
+        now,
+        b.id,
+        platinumAt,
+      );
+      requireOk(updated, "الطلب غير مؤهل أو سبق تسليمه", 409);
+    }
+    const rewards = client
+      ? await rows(
+          "SELECT a.code,a.redeemed,p.name,p.phone,p.city,a.room,(SELECT count(*) FROM entries e JOIN gifts g ON g.id=e.gift WHERE e.room=a.room AND e.uid<>a.uid) total FROM rewards a JOIN participants p ON p.uid=a.uid ORDER BY a.redeemed DESC",
+        )
+      : [];
+    return json({ settings, counts, reports, top, rewards, official: !local });
   }
   if (path === "/api/create" && post) {
+    requireOk(!client || participant, "سجّل دخولك وأكمل بياناتك", 401);
     await limit("create", 8);
     await human();
     const id = token(),
@@ -428,6 +547,7 @@ async function route(req: Request, env: Env) {
         claim,
         demoId,
       ),
+      ...(client ? [sql("INSERT INTO proprietors VALUES(?,?)", id, uid)] : []),
       sql(
         "UPDATE gifts SET reply=?,claim=NULL WHERE claim=? AND reply IS NULL",
         id,
@@ -473,15 +593,79 @@ async function route(req: Request, env: Env) {
       : await roomById(demo ? demoId : id || "");
   requireOk(r, C.ui.notFound, 404);
   const official = r.secret === brandMarker;
+  const proprietor =
+    client && !demo && !official
+      ? await first("SELECT uid FROM proprietors WHERE room=?", r.id)
+      : null;
   const owner = official
     ? !!env.ADMIN_PASSWORD &&
       !!auth &&
       auth === (await brandToken(env.ADMIN_PASSWORD, r.id))
-    : !demo && r.secret === key;
+    : !demo && (r.secret === key || (!!uid && proprietor?.uid === uid));
   const season: Season = demo ? C.season : r.season;
   const at = Date.parse(conf[season]);
   const preview = local && demo && u.searchParams.get("preview") === "1";
   const open = now >= at || preview;
+  const duplicate = async () =>
+    !!(
+      client &&
+      uid &&
+      (await first(
+        "SELECT gift FROM entries WHERE room=? AND uid=?",
+        r.id,
+        uid,
+      ))
+    );
+  const eligible = async () =>
+    Number(
+      (
+        await first(
+          "SELECT count(*) total FROM entries e JOIN gifts g ON g.id=e.gift WHERE e.room=? AND e.uid<>?",
+          r.id,
+          proprietor?.uid || "",
+        )
+      )?.total || 0,
+    );
+  const campaign = season + "-" + C.seasons[season].date;
+  if (client && post && action === "claim") {
+    requireOk(
+      owner &&
+        !official &&
+        !demo &&
+        participant &&
+        uid &&
+        (proprietor?.uid === uid || !proprietor),
+      C.ui.denied,
+      403,
+    );
+    requireOk(
+      (await eligible()) >= platinumAt && !(await duplicate()),
+      "يتطلب الاستحقاق ٣٠ هدية موثقة من حسابات أخرى",
+      409,
+    );
+    if (!proprietor)
+      await sql(
+        "INSERT INTO proprietors VALUES(?,?) ON CONFLICT DO NOTHING",
+        r.id,
+        uid,
+      ).run();
+    await sql(
+      "INSERT INTO rewards SELECT uid,?,?,?,NULL FROM proprietors WHERE room=? AND uid=? ON CONFLICT DO NOTHING",
+      campaign,
+      r.id,
+      token().slice(0, 16),
+      r.id,
+      uid,
+    ).run();
+    const claim = await first(
+      "SELECT code,redeemed FROM rewards WHERE uid=? AND campaign=? AND room=?",
+      uid,
+      campaign,
+      r.id,
+    );
+    requireOk(claim, "لك جائزة واحدة في الموسم", 409);
+    return json(claim);
+  }
   if ((action === "room" || action === "home") && !post) {
     const reveal = open && owner;
     const gifts = await rows(
@@ -523,6 +707,25 @@ async function route(req: Request, env: Env) {
     return json({
       id: r.id,
       name: r.name,
+      ...(client && !demo
+        ? {
+            account: {
+              client,
+              signed: !!uid,
+              participant,
+              sent: await duplicate(),
+              count: await eligible(),
+              claim:
+                uid && owner
+                  ? await first(
+                      "SELECT code,redeemed FROM rewards WHERE room=? AND uid=?",
+                      r.id,
+                      uid,
+                    )
+                  : null,
+            },
+          }
+        : {}),
       ...JSON.parse(
         (
           await first(
@@ -549,6 +752,15 @@ async function route(req: Request, env: Env) {
   }
   requireOk(post);
   if (action === "send") {
+    if (client && !demo) {
+      requireOk(participant, "سجّل دخولك وأكمل بياناتك", 401);
+      requireOk(
+        !owner && proprietor?.uid !== uid && b.mine !== r.id,
+        "ما تقدر تهدي مجلسك",
+        403,
+      );
+      requireOk(!(await duplicate()), "سبق وأهديت هذا المجلس", 409);
+    }
     await limit("send", 10);
     await human();
 
@@ -565,7 +777,7 @@ async function route(req: Request, env: Env) {
       (await roomById(b.mine))?.secret === (await hash(b.key))
         ? b.mine
         : null;
-    await sql(
+    const insert = sql(
       "INSERT INTO gifts VALUES(?,?,?,?,?,?,?,?,?,?,0,?,?,?)",
       gid,
       r.id,
@@ -580,7 +792,18 @@ async function route(req: Request, env: Env) {
       await hash(claim),
       reply,
       now,
-    ).run();
+    );
+    if (client) {
+      try {
+        await db.batch([
+          sql("INSERT INTO entries VALUES(?,?,?)", r.id, uid, gid),
+          insert,
+        ]);
+      } catch (e) {
+        requireOk(!(await duplicate()), "سبق وأهديت هذا المجلس", 409);
+        throw e;
+      }
+    } else await insert.run();
     return json({ claim });
   }
   if (["report", "open", "remove"].includes(action))

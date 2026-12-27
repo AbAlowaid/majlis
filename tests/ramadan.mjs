@@ -29,7 +29,13 @@ try {
     assert.equal(await scene.getAttribute("data-last-action"), id);
     await p.waitForTimeout(400);
   }
-  await p.getByText("أهل المجلس", { exact: true }).first().tap();
+  await p.locator(".family-editor").waitFor();
+  await p.waitForTimeout(900);
+  assert.match(
+    await p.locator(".members button[aria-pressed=true]").innerText(),
+    /2/,
+  );
+  await p.screenshot({ path: "qa/closeup.png" });
   for (let i = 0; i < 3; i++) await p.getByLabel("احذف الفرد").tap();
   await p.waitForTimeout(800);
   assert.equal(await p.getByLabel("احذف الفرد").count(), 0);
@@ -44,6 +50,10 @@ try {
     assert.equal(await link.getAttribute("href"), "/go/" + i + "/picker");
     assert.equal(await link.locator("img").getAttribute("src"), perfume.image);
     await link.locator("img").evaluate((img) => img.decode());
+    if ([9, 11, 14, 16, 24].includes(i)) {
+      await p.waitForTimeout(550);
+      await p.screenshot({ path: "qa/prod" + i + ".png" });
+    }
   }
   assert.deepEqual(errors, []);
   console.log(

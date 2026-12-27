@@ -348,3 +348,125 @@ main.inside .scenery {
   width: 86px;
   height: 78px;
 }
+
+.contact-card,
+.contact-card form {
+  display: grid;
+  gap: 10px;
+  text-align: start;
+  min-width: 0;
+}
+.contact-card {
+  padding: 14px;
+  background: #f8ead2;
+  border-radius: 18px;
+}
+.contact-card label.consent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.contact-card .consent input {
+  width: 19px;
+  height: 19px;
+  accent-color: #0c625b;
+}
+.contact-card .gold {
+  justify-content: center;
+}
+.shelf button {
+  max-width: 105px;
+}
+.shelf button img {
+  margin: auto;
+}
+.shelf {
+  align-items: stretch;
+}
+.shelf button {
+  line-height: 1.35;
+}
+
+.catalog-filter {
+  display: flex;
+  justify-content: space-between;
+  gap: 2px;
+  overflow: auto;
+  padding: 0 0 7px;
+}
+.catalog-filter button {
+  padding: 4px 7px;
+  min-height: 32px;
+  font-size: 12px;
+  color: #744532;
+  border: 0;
+  white-space: nowrap;
+  border-radius: 14px;
+  background: transparent;
+}
+.catalog-filter button[aria-pressed="true"] {
+  background: #126257;
+  color: white;
+}
+.contact-card > div {
+  max-width: 100%;
+  overflow: hidden;
+}
+.contact-card input:not([type="checkbox"]) {
+  width: 100%;
+}
+.contact-card small {
+  line-height: 1.7;
+}
+
+@media (orientation: portrait) {
+  .showcase .panel:has(.catalog-filter) {
+    gap: 8px;
+    padding-top: 10px;
+  }
+  .showcase .panel:has(.catalog-filter) .shelf img {
+    height: 49px;
+  }
+  .showcase .panel:has(.catalog-filter) .shelf button {
+    min-height: 0;
+  }
+  .panel:has(.catalog-filter) .perf {
+    padding: 7px;
+    gap: 10px;
+  }
+  .panel:has(.catalog-filter) .product-photo img {
+    width: 72px;
+    height: 62px;
+  }
+  .panel:has(.catalog-filter) .tabs button {
+    min-height: 36px;
+  }
+  .showcase .panel:has(.catalog-filter) .paneltitle {
+    min-height: 38px;
+  }
+  .panel:has(.catalog-filter) .perf small {
+    line-height: 1.45;
+    display: block;
+  }
+  .panel:has(.catalog-filter) .shelf {
+    margin-bottom: 5px;
+  }
+}
+
+.portrait-switch {
+  position: absolute;
+  z-index: 8;
+  top: calc(10px + env(safe-area-inset-top));
+  right: 12px;
+  font-size: 12px;
+  background: var(--paper);
+  color: #69351e;
+  border: 1px solid #e3c797;
+  border-radius: 28px;
+  padding: 7px 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 37px;
+}

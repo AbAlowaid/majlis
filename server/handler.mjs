@@ -50,7 +50,7 @@ export default async function handler(req, res) {
       return;
     }
     const headers = new Headers();
-    for (const name of ["authorization", "content-type", "origin"]) {
+    for (const name of ["authorization", "content-type", "origin", "cookie"]) {
       if (req.headers[name]) headers.set(name, req.headers[name]);
     }
     const ip = req.headers["x-vercel-forwarded-for"]?.split(",")[0].trim();
@@ -83,6 +83,7 @@ export default async function handler(req, res) {
               : new Response(null, { status: 404 }),
         },
         ADMIN_PASSWORD: process.env.ADMIN_PASSWORD,
+        GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID,
         TURNSTILE_SITE_KEY: process.env.TURNSTILE_SITE_KEY,
         TURNSTILE_SECRET: process.env.TURNSTILE_SECRET,
       },

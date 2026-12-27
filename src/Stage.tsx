@@ -114,6 +114,7 @@ export default function Stage(props: StageData) {
               props.creating,
               gifts.slice(0, 12).map((g) => [g.id, g.opened]),
               gifts.length,
+              props.qualified,
               props.period,
               look,
               open,
@@ -157,7 +158,9 @@ export default function Stage(props: StageData) {
         className={
           "stage " +
           (flat ? "flat " : !focus && !props.creating ? "world " : "") +
-          (flat && gifts.length >= platinumAt ? "platinum-family " : "") +
+          (flat && (props.qualified ?? gifts.length) >= platinumAt
+            ? "platinum-family "
+            : "") +
           (props.paused ? "paused " : "") +
           (focus ? "view " : "") +
           (motion || "")
@@ -226,9 +229,10 @@ export default function Stage(props: StageData) {
                   : {}
               }
             />
-            {gifts.length >= 15 && gifts.length < platinumAt && (
-              <span className="flatWater">⛲</span>
-            )}
+            {gifts.length >= 15 &&
+              (props.qualified ?? gifts.length) < platinumAt && (
+                <span className="flatWater">⛲</span>
+              )}
             <Flame className="burn" />
             {positions(Math.min(12, gifts.length)).map(({ x, z, s }, j) => (
               <button
@@ -373,34 +377,37 @@ export default function Stage(props: StageData) {
           flat={flat}
         />
       )}
-      {flat && !focus && gifts.length >= 8 && gifts.length < platinumAt && (
-        <svg
-          className="chandelier"
-          width={84}
-          viewBox="0 0 84 240"
-          preserveAspectRatio="none"
-          fill="none"
-          stroke="currentColor"
-        >
-          <path d="M42 0V180M42 131L12 174M42 131L72 174M6 173Q42 209 78 173M42 188V225" />
-          {[12, 27, 42, 57, 72].map((x, i) => (
-            <g
-              key={i}
-              transform={
-                "translate(" +
-                x +
-                " " +
-                (173 + Math.sin((i * Math.PI) / 4) * 12) +
-                ")"
-              }
-            >
-              <path d="M0 0V-12M0 0V18L-4 22L0 27L4 22L0 18" fill="#ffe9b5" />
-              <ellipse cy={-16} rx={4} ry={8} fill="#fff4b2" />
-            </g>
-          ))}
-          <path d="M42 218L36 226L42 237L48 226Z" fill="#ffcf69" />
-        </svg>
-      )}
+      {flat &&
+        !focus &&
+        gifts.length >= 8 &&
+        (props.qualified ?? gifts.length) < platinumAt && (
+          <svg
+            className="chandelier"
+            width={84}
+            viewBox="0 0 84 240"
+            preserveAspectRatio="none"
+            fill="none"
+            stroke="currentColor"
+          >
+            <path d="M42 0V180M42 131L12 174M42 131L72 174M6 173Q42 209 78 173M42 188V225" />
+            {[12, 27, 42, 57, 72].map((x, i) => (
+              <g
+                key={i}
+                transform={
+                  "translate(" +
+                  x +
+                  " " +
+                  (173 + Math.sin((i * Math.PI) / 4) * 12) +
+                  ")"
+                }
+              >
+                <path d="M0 0V-12M0 0V18L-4 22L0 27L4 22L0 18" fill="#ffe9b5" />
+                <ellipse cy={-16} rx={4} ry={8} fill="#fff4b2" />
+              </g>
+            ))}
+            <path d="M42 218L36 226L42 237L48 226Z" fill="#ffcf69" />
+          </svg>
+        )}
     </>
   );
 }

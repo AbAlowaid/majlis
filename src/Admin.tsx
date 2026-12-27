@@ -2,6 +2,15 @@ import { useState, type FormEvent } from "react";
 import { config as C } from "../config";
 import { api } from "./util";
 interface Dashboard {
+  rewards: {
+    code: string;
+    room: string;
+    phone: string;
+    city: string;
+    name: string;
+    total: number;
+    redeemed: number | null;
+  }[];
   official: boolean;
   counts: Record<string, number>;
   settings: Record<string, string>;
@@ -70,6 +79,36 @@ export default function Admin() {
               <a href="/">{C.ui.home}</a>
               <button onClick={() => location.reload()}>{C.ui.logout}</button>
             </div>
+            {data.rewards?.length > 0 && (
+              <details>
+                <summary>طلبات الجوائز ({data.rewards.length})</summary>
+                {data.rewards.map((v) => (
+                  <section key={v.code}>
+                    <b>
+                      {v.name} · {v.city} · <bdi>{v.phone}</bdi>
+                    </b>
+                    <p>
+                      {v.code} ·{" "}
+                      <a href={"/m/" + v.room}>{v.total} هدية موثقة</a>
+                    </p>
+                    <button
+                      disabled={busy || !!v.redeemed || v.total < 30}
+                      className="line"
+                      onClick={() => {
+                        if (
+                          confirm(
+                            "تأكيد تسليم الجائزة بعد مراجعة رقم الطلب والهوية؟",
+                          )
+                        )
+                          submit({ action: "redeem", id: v.code });
+                      }}
+                    >
+                      {v.redeemed ? "تم التسليم" : "تأكيد التسليم"}
+                    </button>
+                  </section>
+                ))}
+              </details>
+            )}
             {data.official && (
               <button
                 className="line"

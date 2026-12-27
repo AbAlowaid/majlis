@@ -58,9 +58,18 @@ export function usePeriod() {
     ),
   };
 }
-export function Editor({ look, set }: { look: Look; set: (v: Look) => void }) {
+export function Editor({
+  look,
+  set,
+  selected,
+  pick,
+}: {
+  selected: number;
+  pick: (v: number) => void;
+  look: Look;
+  set: (v: Look) => void;
+}) {
   const list = look.family ?? familyDefaults,
-    [selected, pick] = useState(0),
     i = Math.min(selected, list.length - 1),
     m = list[i];
   const update = (patch: Partial<Member>) =>

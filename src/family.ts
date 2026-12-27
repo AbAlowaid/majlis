@@ -85,6 +85,7 @@ export function relatives(
             ? "#93634b"
             : white;
     const seated = group(root, x, 0.62, kid ? -4.3 : -4.95);
+    seated.name = "relative" + i;
     seated.rotation.y = -x * 0.081;
     seated.scale.setScalar(
       (kid ? 0.81 : 1.12) * Math.min(1, 4.3 / members.length),

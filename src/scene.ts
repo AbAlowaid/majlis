@@ -13,9 +13,15 @@ import {
 } from "../config";
 import { printBox, texture, label, tag, positions } from "./art";
 
+const portraits = new WeakMap<
+  HTMLCanvasElement,
+  { eye: T.Vector3; center: T.Vector3; k: number }
+>();
 export type StageData = {
   period?: number;
   creating?: boolean;
+  member?: number;
+  qualified?: number;
   station: number | null;
   channel: number;
   watching: boolean;
@@ -663,7 +669,7 @@ function build(scene: T.Scene, data: StageData) {
     if (data.gifts.length >= 15) {
       // Keep the fountain between the two hands on the right at the starting angle.
       const x =
-        data.gifts.length < platinumAt
+        (data.qualified ?? data.gifts.length) < platinumAt
           ? 3.42
           : data.look.avatar === 4
             ? 2.64
@@ -768,6 +774,12 @@ export function mount(
     fail();
     return;
   }
+  const portrait = portraits.get(canvas) ?? {
+    eye: new T.Vector3(),
+    center: new T.Vector3(),
+    k: 0,
+  };
+  portraits.set(canvas, portrait);
   const world = !data.focus;
   const entrance = world && !canvas.dataset.visited;
   if (world) canvas.dataset.visited = "1";
@@ -823,7 +835,7 @@ export function mount(
         scene,
         data.period ?? 1,
         data.look,
-        data.gifts.length,
+        data.qualified ?? data.gifts.length,
         hit,
         data.look.avatar !== 4,
         entrance,
@@ -971,6 +983,30 @@ export function mount(
     if (now - prev < interval) return;
     prev = now;
     interaction.frame(now, !!live.current.creating, live.current.watching);
+    const index = live.current.member;
+    if (world) table.visible = index === undefined;
+    if (world && cam instanceof T.PerspectiveCamera && index !== undefined) {
+      const person = scene.getObjectByName("relative" + index);
+      if (person) {
+        const center = person.getWorldPosition(new T.Vector3());
+        const scale = person.scale.x;
+        center.y += scale * 1.92;
+        const eye = center
+          .clone()
+          .add(new T.Vector3(-center.x * 0.32, scale * 0.63, scale * 5.84));
+        const f = reduced || portrait.k === 0 ? 1 : 0.28;
+        portrait.center.lerp(center, f);
+        portrait.eye.lerp(eye, f);
+        portrait.k = reduced ? 1 : Math.min(1, portrait.k + 0.095);
+        const k = portrait.k ** 2 * (3 - 2 * portrait.k);
+        cam.clearViewOffset();
+        cam.position.lerp(portrait.eye, k);
+        cam.lookAt(new T.Vector3(0, 1.41, 0).lerp(portrait.center, k));
+        cam.zoom = 1;
+        cam.updateProjectionMatrix();
+        cam.updateMatrixWorld();
+      }
+    } else portrait.k = 0;
     const t = (now - t0) * 0.001,
       phase = reduced ? 0 : t;
     if (lid && flask) {
@@ -1030,6 +1066,7 @@ export function mount(
         display.current,
         canvas.clientWidth,
         canvas.clientHeight,
+        index !== undefined,
       );
       if (glow) {
         const pulse =

@@ -1,3 +1,4 @@
+import { AccountForm, Prize } from "./Account";
 import { Editor, Social, Gallery, usePeriod } from "./Majlis";
 import { SiWhatsapp } from "react-icons/si";
 import { familyDefaults } from "../config";
@@ -209,6 +210,7 @@ function Challenge({
   reset: number;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const [domainError, showError] = useState(false);
   useEffect(() => {
     if (!site) return;
     const w = window as Window & {
@@ -232,6 +234,13 @@ function Challenge({
           sitekey: site,
           callback: token,
           "expired-callback": () => token(""),
+          "error-callback": (code: string) => {
+            if (String(code) === "110200") {
+              showError(true);
+              return true;
+            }
+            return false;
+          },
           size: "flexible",
           language: "ar",
         });
@@ -243,11 +252,38 @@ function Challenge({
       token("");
     };
   }, [site, reset]);
-  return <div ref={ref} />;
+  return (
+    <>
+      <div ref={ref} />
+      {domainError && (
+        <p role="alert">
+          ما قدرنا نتحقق من هذا الرابط.{" "}
+          {location.hostname === "majlisjzl.vercel.app" && (
+            <a href={"https://majlis-liart.vercel.app" + location.pathname}>
+              افتح المجلس من الرابط البديل
+            </a>
+          )}
+        </p>
+      )}
+    </>
+  );
 }
-function Perfume({ i, picker = false }: { i: number; picker?: boolean }) {
+function Perfume({
+  i,
+  picker = false,
+  store = false,
+}: {
+  i: number;
+  store?: boolean;
+  picker?: boolean;
+}) {
   const p = C.perfumes[i];
-  const photo = <img src={p.image || bottleSvg(p.color)} alt={p.name} />;
+  const photo = (
+    <img
+      src={store ? p.shopPhoto : p.image || bottleSvg(p.color)}
+      alt={p.name}
+    />
+  );
   return (
     <div className="perf">
       {picker ? (
@@ -304,6 +340,32 @@ function App() {
     [opened, mark] = useState<string[]>([]);
   const { period, selector } = usePeriod();
   const [custom, setCustom] = useState<Look | null>(null);
+  const [tv, showTV] = useState(false);
+  const [category, setCategory] = useState(0);
+  const [portrait, zoomMember] = useState(true);
+  const [member, pickMember] = useState(0);
+  const prizePage = "جائزة جزل",
+    accountPage = "حسابي";
+  const eligible =
+    room?.account &&
+    room.owner &&
+    !room.official &&
+    room.account.count >= platinumAt;
+  const shown = useRef("");
+  useEffect(() => {
+    if (
+      eligible &&
+      room &&
+      !page &&
+      !tv &&
+      !busy &&
+      shown.current !== room.id &&
+      !room.account?.claim?.redeemed
+    ) {
+      shown.current = room.id;
+      go(prizePage);
+    }
+  }, [eligible, room?.id, page, tv, busy]);
   const editing = page === "أهل المجلس";
   const designing = editing || page === C.ui.create;
   const examples = useRef<Gift[]>([]);
@@ -344,7 +406,7 @@ function App() {
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => say(""), 3700);
   }
-  const [tv, showTV] = useState(false);
+
   const [powered, powerTV] = useState(false);
   const [channel, tune] = useState(0);
   const [clip, selectClip] = useState(0);
@@ -367,6 +429,7 @@ function App() {
   }
   function go(s = "") {
     if (s) {
+      say("");
       radio.pause();
       resumeRadio.current = false;
     }
@@ -505,10 +568,11 @@ function App() {
     season = C.seasons[r.season],
     available = r.open && (r.owner || r.demo);
   const list = r.gifts,
-    n = list.length,
+    actual = list.length,
+    n = r.account?.count ?? actual,
     stage = C.stages.find(([x]) => x > n);
   const done = (g: Gift) => g.opened || opened.includes(g.id),
-    all = available && n > 0 && list.every(done);
+    all = available && actual > 0 && list.every(done);
   const chosen = list.find((g) => g.id === selected);
   const link = url(r.id),
     privateUrl = link + "#owner=" + secret;
@@ -532,11 +596,36 @@ function App() {
     : reveal
       ? { ...chosen, bottle: chosen.bottle!, perfume: chosen.perfume! }
       : undefined;
+  function customize(index: number) {
+    zoomMember(true);
+    pickMember(index);
+    style(
+      custom ?? {
+        avatar: r.avatar,
+        outfit: r.outfit,
+        hair: r.hair,
+        region: r.region ?? 0,
+        family: r.family ?? familyDefaults,
+      },
+    );
+    go("أهل المجلس");
+  }
   function create() {
-    nameRoom(sender);
+    pickMember(0);
+    nameRoom(sender || r.account?.participant?.name || "");
     go(C.ui.create);
   }
   function give() {
+    setCategory(0);
+    if (r.account?.sent) {
+      notify("سبق وأهديت هذا المجلس");
+      return;
+    }
+    if (r.owner && r.account) {
+      go(C.ui.sharing);
+      return;
+    }
+    if (!sender && r.account?.participant) sign(r.account.participant.name);
     change(0);
     go(C.ui.wrap);
   }
@@ -653,7 +742,15 @@ function App() {
   const challengeEl = (
     <Challenge site={r.sitekey} token={verify} reset={reset} />
   );
-  const verified = !r.sitekey || !!challenge;
+  const needsProfile = r.account && !r.account.participant;
+  const verified = (!r.sitekey || !!challenge) && !needsProfile;
+  const identity =
+    r.account && needsProfile ? (
+      <AccountForm account={r.account} done={refresh} />
+    ) : (
+      challengeEl
+    );
+
   function toggleAudio() {
     if (!quiet || radio.active) {
       resumeRadio.current = radio.active;
@@ -723,31 +820,19 @@ function App() {
               <button
                 className="kicker"
                 onClick={() =>
-                  r.official && !n && !r.owner ? give() : go(C.ui.inbox)
+                  r.official && !actual && !r.owner ? give() : go(C.ui.inbox)
                 }
               >
                 <Present size={17} />
-                {r.official && !n && !r.owner
+                {r.official && !actual && !r.owner
                   ? C.ui.firstGift
-                  : n + " " + (n > 2 && n <= 10 ? C.ui.gifts : C.ui.gift)}{" "}
+                  : actual +
+                    " " +
+                    (actual > 2 && actual <= 10 ? C.ui.gifts : C.ui.gift)}{" "}
                 <ChevronLeft size={14} />
               </button>
               {selector}
-              <button
-                className="kicker"
-                onClick={() => {
-                  style(
-                    custom ?? {
-                      avatar: r.avatar,
-                      outfit: r.outfit,
-                      hair: r.hair,
-                      region: r.region ?? 0,
-                      family: r.family ?? familyDefaults,
-                    },
-                  );
-                  go("أهل المجلس");
-                }}
-              >
+              <button className="kicker" onClick={() => customize(0)}>
                 <Rotate3d size={17} />
                 أهل المجلس
               </button>
@@ -801,8 +886,12 @@ function App() {
               )}
             </button>
             <div className="cta">
-              <Button cls="gold" click={available && n ? next : give}>
-                {available && n ? (
+              <Button
+                cls="gold"
+                disabled={!!r.account?.sent && !available}
+                click={available && actual ? next : give}
+              >
+                {available && actual ? (
                   <>
                     {all ? <PartyPopper /> : <MailOpen />}
                     {all ? C.ui.summary : C.ui.openGifts}
@@ -810,12 +899,20 @@ function App() {
                 ) : (
                   <>
                     <Present />
-                    {copy.give}
+                    {r.account?.sent
+                      ? "هديتك وصلت ✓"
+                      : r.owner && r.account
+                        ? C.ui.shareRoom
+                        : copy.give}
                   </>
                 )}
                 <ChevronLeft size={20} />
               </Button>
-              {r.owner ? (
+              {r.owner && r.account && !(available && actual) ? (
+                <Button cls="secondary" click={() => go(C.ui.inbox)}>
+                  هداياي
+                </Button>
+              ) : r.owner ? (
                 <Button cls="secondary" click={() => go(C.ui.sharing)}>
                   <Share2 />
                   {" " + C.ui.shareRoom}
@@ -827,7 +924,7 @@ function App() {
                 </Button>
               )}
             </div>
-            {available && n > 0 && (
+            {available && actual > 0 && !r.account && (
               <Button cls="sub" click={give}>
                 <Plus size={16} />
                 {copy.give}
@@ -839,6 +936,11 @@ function App() {
               {r.demo ? C.ui.demo : C.title}
             </button>
             <span>✦</span>
+            {r.account && (
+              <button onClick={() => go(accountPage)}>
+                {r.account.signed ? accountPage : "دخول"}
+              </button>
+            )}
             <button onClick={() => go(C.ui.privacy)}>{C.ui.privacy}</button>
             {r.owner && (
               <button onClick={() => go(C.ui.manageRoom)}>
@@ -860,8 +962,19 @@ function App() {
           </footer>
         </div>
       )}
+      {designing && (
+        <button
+          className="portrait-switch"
+          onClick={() => zoomMember(!portrait)}
+        >
+          <Rotate3d size={15} />
+          {portrait ? "شوف الكل" : "قرّب الشخصية"}
+        </button>
+      )}
       <Stage
         creating={designing}
+        member={designing && portrait ? member : undefined}
+        qualified={n}
         period={period}
         channel={channel}
         watching={tv}
@@ -912,8 +1025,14 @@ function App() {
             powerTV(false);
             radio.next();
           } else if (id === "tv") openTV();
-          else if (id.startsWith("family")) greet((v) => v + 1);
-          else if (id === "cannon") notify("مدفع رمضان! الله يتقبّل منّا ومنكم");
+          else if (id.startsWith("family")) {
+            const i = Number(id.slice(-1));
+            if (designing) {
+              pickMember(i);
+              zoomMember(true);
+            } else customize(i);
+          } else if (id === "cannon")
+            notify("مدفع رمضان! الله يتقبّل منّا ومنكم");
           else if (id === "fire") notify("يا زين شبّة الضو");
           else if (id === "coffee") notify(C.ui.greetings[2]);
         }}
@@ -965,7 +1084,7 @@ function App() {
               </h2>
               {reveal ? (
                 <span className="gift-progress">
-                  {list.indexOf(chosen) + 1} {C.ui.part} {n}
+                  {list.indexOf(chosen) + 1} {C.ui.part} {actual}
                 </span>
               ) : page === C.ui.message ? (
                 <button
@@ -995,25 +1114,48 @@ function App() {
                 <div className="options" key={tab}>
                   {tab === 0 && (
                     <>
-                      <div className="shelf">
-                        {C.perfumes.map((p, i) => (
-                          <button
-                            key={i}
-                            aria-pressed={gift.perfume === i}
-                            className={gift.perfume === i ? "active" : ""}
-                            onClick={(e) => {
-                              pack({ ...gift, perfume: i, bottle: p.color });
-                              e.currentTarget.scrollIntoView({
-                                inline: "center",
-                                block: "nearest",
-                                behavior: "smooth",
-                              });
-                            }}
-                          >
-                            <img src={p.image} alt="" />
-                            {p.name.replace(/^عطر /, "")}
-                          </button>
-                        ))}
+                      <div className="catalog-filter">
+                        {["الكل", "عطور", "مسك وعود", "مجموعات", "إضافات"].map(
+                          (name, i) => (
+                            <button
+                              key={name}
+                              aria-pressed={category === i}
+                              onClick={() => setCategory(i)}
+                            >
+                              {name}
+                            </button>
+                          ),
+                        )}
+                      </div>
+                      <div className="shelf" key={category}>
+                        {C.perfumes.map((p, i) =>
+                          category &&
+                          category !==
+                            (i < 9 || i === 10 || i === 16
+                              ? 1
+                              : i === 9 || i === 11 || i >= 21
+                                ? 3
+                                : i === 12 || i === 13
+                                  ? 4
+                                  : 2) ? null : (
+                            <button
+                              key={i}
+                              aria-pressed={gift.perfume === i}
+                              className={gift.perfume === i ? "active" : ""}
+                              onClick={(e) => {
+                                pack({ ...gift, perfume: i, bottle: p.color });
+                                e.currentTarget.scrollIntoView({
+                                  inline: "center",
+                                  block: "nearest",
+                                  behavior: "smooth",
+                                });
+                              }}
+                            >
+                              <img src={p.image} alt="" />
+                              {p.name.replace(/^عطر /, "")}
+                            </button>
+                          ),
+                        )}
                       </div>
                       <Perfume i={gift.perfume} picker />
                     </>
@@ -1112,16 +1254,25 @@ function App() {
                   {r.open ? C.ui.alreadyOpen : copy.hidden}
                 </p>
                 <small>{copy.notice}</small>
-                {challengeEl}
+                {identity}
                 <Button
                   cls="gold"
                   disabled={
-                    !verified || !message.trim() || !sender.trim() || busy
+                    !verified ||
+                    !!r.account?.sent ||
+                    (!!r.account && r.owner) ||
+                    !message.trim() ||
+                    !sender.trim() ||
+                    busy
                   }
                   click={send}
                 >
                   <Present />
-                  {" " + C.ui.send}
+                  {r.account?.sent
+                    ? "سبق وأهديت هذا المجلس"
+                    : r.account && r.owner
+                      ? "هذا مجلسك"
+                      : " " + C.ui.send}
                 </Button>
               </>
             )}
@@ -1159,7 +1310,15 @@ function App() {
             )}
             {editing && (
               <>
-                <Editor look={look} set={style} />
+                <Editor
+                  selected={member}
+                  pick={(i) => {
+                    zoomMember(true);
+                    pickMember(i);
+                  }}
+                  look={look}
+                  set={style}
+                />
                 <Button
                   cls="gold"
                   disabled={busy}
@@ -1193,7 +1352,15 @@ function App() {
                     onChange={(e) => nameRoom(e.target.value)}
                   />
                 </label>
-                <Editor look={look} set={style} />
+                <Editor
+                  selected={member}
+                  pick={(i) => {
+                    zoomMember(true);
+                    pickMember(i);
+                  }}
+                  look={look}
+                  set={style}
+                />
                 <details>
                   <summary>{C.ui.avatar}</summary>
                   <Choices
@@ -1220,7 +1387,7 @@ function App() {
                     />
                   )}
                 </details>
-                {challengeEl}
+                {identity}
                 <Button
                   cls="gold"
                   disabled={!name.trim() || !verified || busy}
@@ -1273,7 +1440,7 @@ function App() {
                     </small>
                   </>
                 )}
-                {r.owner && !r.official && (
+                {r.owner && secret && !r.official && (
                   <>
                     <hr />
                     <p>
@@ -1322,7 +1489,7 @@ function App() {
                       ? C.ui.ownerOnly
                       : C.ui.locked}
                 </p>
-                {!n && <p>{C.ui.empty}</p>}
+                {!actual && <p>{C.ui.empty}</p>}
                 {list.map((g) => (
                   <div
                     className={"row " + (selected === g.id ? "picked" : "")}
@@ -1463,6 +1630,17 @@ function App() {
             )}
             {page === C.ui.levels && (
               <>
+                {r.account && (
+                  <p>
+                    {n} هدية موثّقة من أصل {actual}. الجائزة للمجالس الشخصية بعد
+                    مراجعة جزل.
+                  </p>
+                )}
+                {eligible && (
+                  <Button cls="gold" click={() => go(prizePage)}>
+                    جائزتي
+                  </Button>
+                )}
                 {C.stages.map(([x, s]) => (
                   <div
                     className={
@@ -1512,9 +1690,28 @@ function App() {
                 </Button>
               </>
             )}
+            {page === accountPage && r.account && (
+              <AccountForm
+                key={String(r.account.signed)}
+                account={r.account}
+                done={async () => {
+                  await refresh();
+                  if (r.account?.signed) go();
+                }}
+              />
+            )}
+            {page === prizePage && eligible && (
+              <Prize room={r} secret={secret} refresh={refresh} />
+            )}{" "}
             {page === C.ui.privacy && (
               <>
                 <p>{C.ui.privacyContent}</p>
+                <p>
+                  نستخدم معرّف حساب Google لمنع تكرار الهدايا. الاسم ورقم الجوال
+                  والمدينة محفوظة لدى جزل لإدارة المشاركة والتحقق من طلبات
+                  الجوائز. التواصل التسويقي اختياري، وتقدر تلغي موافقتك من
+                  حسابي. لطلب حذف البيانات تواصل مع {C.contact.email}.
+                </p>
                 <p>{C.ui.privacyKey}</p>
                 <p>{C.ui.privacyTracker}</p>
                 <p>{C.ui.tvPrivacy}</p>
@@ -1545,7 +1742,7 @@ function App() {
                 <Gallery />
                 {C.perfumes.map((p, i) => (
                   <div key={i}>
-                    <Perfume i={i} />
+                    <Perfume i={i} store />
                     {(p.url || C.store) && (
                       <a href={"/go/" + i + "/catalog"}>{copy.buy}</a>
                     )}
