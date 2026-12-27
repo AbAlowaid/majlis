@@ -223,8 +223,10 @@ async function route(req: Request, env: Env) {
     requireOk(r, C.ui.missing, 404);
     return og(r.name);
   }
-  if (!path.startsWith("/api/")) {
+  const googleReturn = path === "/api/google" && req.method === "GET";
+  if (googleReturn || !path.startsWith("/api/")) {
     if (
+      !googleReturn &&
       !["/", "/demo", "/how", "/privacy", "/admin", "/store"].includes(path) &&
       !path.startsWith("/m/")
     )
@@ -254,7 +256,9 @@ async function route(req: Request, env: Env) {
         "content-type": "text/html;charset=utf-8",
         "cache-control": "no-store",
         "x-robots-tag": "noindex,nofollow",
-        "referrer-policy": "strict-origin-when-cross-origin",
+        "referrer-policy": googleReturn
+          ? "no-referrer"
+          : "strict-origin-when-cross-origin",
         "cross-origin-opener-policy": "same-origin-allow-popups",
         "x-content-type-options": "nosniff",
         "content-security-policy":

@@ -1,3 +1,4 @@
+import { resumeGoogle, finishGoogle } from "./google";
 import { AccountForm, Prize } from "./Account";
 import { Editor, Social, Gallery, usePeriod } from "./Majlis";
 import { SiWhatsapp } from "react-icons/si";
@@ -308,43 +309,58 @@ function Perfume({
     </div>
   );
 }
+const back = resumeGoogle(),
+  draft = back?.draft;
 function App() {
   const [room, setRoom] = useState<Room>(),
     [err, error] = useState(""),
     [page, setPage] = useState(
-      initial && sharing
-        ? C.ui.sharing
-        : loc === "/how"
-          ? C.ui.help
-          : loc === "/privacy"
-            ? C.ui.privacy
-            : loc === "/store"
-              ? C.ui.store
-              : "",
+      back
+        ? draft?.page || "حسابي"
+        : initial && sharing
+          ? C.ui.sharing
+          : loc === "/how"
+            ? C.ui.help
+            : loc === "/privacy"
+              ? C.ui.privacy
+              : loc === "/store"
+                ? C.ui.store
+                : "",
     );
   const [quiet, mute] = useState(true),
     [boom, blast] = useState(false),
     [busy, lock] = useState(false),
     [toast, say] = useState(""),
     [motion, move] = useState("");
-  const [gift, pack] = useState(defaults),
+  const [gift, pack] = useState(draft?.gift ?? defaults),
     [tab, change] = useState(0),
-    [message, write] = useState(""),
-    [sender, sign] = useState(""),
-    [name, nameRoom] = useState("");
+    [message, write] = useState(draft?.message ?? ""),
+    [sender, sign] = useState(draft?.sender ?? ""),
+    [name, nameRoom] = useState(draft?.name ?? "");
   const [selected, choose] = useState(""),
-    [look, style] = useState<Look>(noAvatar),
-    [claim, setClaim] = useState(""),
+    [look, style] = useState<Look>(draft?.look ?? noAvatar),
+    [claim, setClaim] = useState(draft?.claim ?? ""),
     [challenge, verify] = useState(""),
     [reset, retry] = useState(0),
     [opened, mark] = useState<string[]>([]);
   const { period, selector } = usePeriod();
   const [custom, setCustom] = useState<Look | null>(null);
   const [tv, showTV] = useState(false);
-  const resumePage = useRef("");
+  const resumePage = useRef(draft?.resume ?? "");
   const [category, setCategory] = useState(0);
   const [portrait, zoomMember] = useState(true);
-  const [member, pickMember] = useState(0);
+  const [member, pickMember] = useState(draft?.member ?? 0);
+  const progress = {
+    page,
+    resume: resumePage.current,
+    gift,
+    message,
+    sender,
+    name,
+    look,
+    claim,
+    member,
+  };
   const prizePage = "جائزة جزل",
     accountPage = "حسابي";
   const eligible =
@@ -466,6 +482,16 @@ function App() {
         blast(true);
         setTimeout(() => blast(false), 2500);
         sound("cannon");
+      }
+      if (back && !latest.current) {
+        if (back.error) notify(back.error);
+        else if (!r.account?.signed)
+          notify("اسمح بملفات تعريف الارتباط وجرّب مرة ثانية");
+        else if (r.account.participant && draft?.resume) {
+          if (!sender) sign(r.account.participant.name);
+          if (!name) nameRoom(r.account.participant.name);
+          go(draft.resume);
+        }
       }
       latest.current = r;
       setRoom(r);
@@ -1707,6 +1733,7 @@ function App() {
                   </Button>
                 ) : (
                   <AccountForm
+                    draft={progress}
                     account={r.account}
                     done={async () => {
                       await refresh();
@@ -1727,6 +1754,7 @@ function App() {
             )}
             {page === accountPage && r.account && (
               <AccountForm
+                draft={progress}
                 key={String(r.account.signed)}
                 account={r.account}
                 done={async () => {
@@ -1736,7 +1764,12 @@ function App() {
               />
             )}
             {page === prizePage && eligible && (
-              <Prize room={r} secret={secret} refresh={refresh} />
+              <Prize
+                draft={progress}
+                room={r}
+                secret={secret}
+                refresh={refresh}
+              />
             )}{" "}
             {page === C.ui.privacy && (
               <>
@@ -1797,9 +1830,11 @@ function App() {
     </main>
   );
 }
-createRoot(document.getElementById("root")!).render(
-  loc === "/admin" ? <Admin /> : <App />,
-);
+const root = createRoot(document.getElementById("root")!);
+if (loc === "/api/google") {
+  root.render(<main className="loading">جاري تسجيل الدخول…</main>);
+  finishGoogle().catch(() => location.replace("/#signin-expired"));
+} else root.render(loc === "/admin" ? <Admin /> : <App />);
 import "./tour.css";
 import "./heritage.css";
 

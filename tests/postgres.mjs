@@ -195,6 +195,13 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
   await request("delete/" + id, {}, secret);
   await request("room/" + id, undefined, "", 404);
   env.GOOGLE_CLIENT_ID = "test.apps.googleusercontent.com";
+  const callback = await worker.fetch(
+    new Request("https://majlis.example/api/google"),
+    env,
+  );
+  assert.equal(callback.status, 200);
+  assert.equal(callback.headers.get("referrer-policy"), "no-referrer");
+  assert.match(callback.headers.get("content-type"), /text\/html/);
   await request("create", look, "", 401);
   await request("send/" + sender.id, gift, "", 401);
   await request("login", { credential: "bad" }, "", 401);

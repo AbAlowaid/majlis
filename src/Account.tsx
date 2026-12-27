@@ -1,3 +1,5 @@
+import { sameTab, startGoogle, type Draft } from "./google";
+import { FcGoogle } from "react-icons/fc";
 import { useEffect, useRef, useState } from "react";
 import { api } from "./util";
 import { type Room, config as C } from "../config";
@@ -30,9 +32,11 @@ function google() {
 }
 export function AccountForm({
   account: a,
+  draft,
   done,
 }: {
   account: Account;
+  draft?: Draft;
   done: () => Promise<void>;
 }) {
   const el = useRef<HTMLDivElement>(null),
@@ -41,6 +45,11 @@ export function AccountForm({
     [retry, again] = useState(0);
   useEffect(() => {
     if (a.signed) return;
+    if (sameTab) {
+      const reset = () => wait(false);
+      window.addEventListener("pageshow", reset);
+      return () => window.removeEventListener("pageshow", reset);
+    }
     let live = true;
     Promise.all([google(), api("nonce", {})])
       .then(([g, { nonce }]) => {
@@ -149,11 +158,31 @@ export function AccountForm({
         <>
           <b>سجّل بحساب Google</b>
           <small>هدية وحدة لكل مجلس من كل حساب. ما نعرض بريدك لأحد.</small>
-          <div ref={el} />
+          {sameTab ? (
+            <button
+              className="google-login"
+              disabled={busy}
+              onClick={async () => {
+                wait(true);
+                say("");
+                try {
+                  await startGoogle(a.client, draft);
+                } catch (e) {
+                  say((e as Error).message);
+                  wait(false);
+                }
+              }}
+            >
+              <FcGoogle size={21} />
+              {busy ? "جاري فتح Google…" : "تسجيل الدخول باستخدام Google"}
+            </button>
+          ) : (
+            <div ref={el} />
+          )}
           <small>
             إذا ما فتح تسجيل الدخول، افتح نفس الرابط في سفاري أو كروم.
           </small>
-          {error && (
+          {!sameTab && error && (
             <button
               onClick={() => {
                 say("");
@@ -184,7 +213,9 @@ export function Prize({
   room,
   refresh,
   secret,
+  draft,
 }: {
+  draft?: Draft;
   room: Room;
   secret: string;
   refresh: () => Promise<void>;
@@ -218,7 +249,7 @@ export function Prize({
         {C.contact.phone.replace(/^(\+966)(..)(...)(....)$/, "$1 $2 $3 $4")}
       </b>
       {!a.participant ? (
-        <AccountForm account={a} done={refresh} />
+        <AccountForm account={a} draft={draft} done={refresh} />
       ) : claim?.redeemed ? (
         <b>تم تسليم الجائزة</b>
       ) : claim ? (
