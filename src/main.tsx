@@ -1,3 +1,6 @@
+import { Editor, Social, Gallery, usePeriod } from "./Majlis";
+import { SiWhatsapp } from "react-icons/si";
+import { familyDefaults } from "../config";
 import {
   useLayoutEffect,
   useEffect,
@@ -285,7 +288,10 @@ function App() {
     [challenge, verify] = useState(""),
     [reset, retry] = useState(0),
     [opened, mark] = useState<string[]>([]);
-  const [tour, setTour] = useState(false);
+  const { period, selector } = usePeriod();
+  const [custom, setCustom] = useState<Look | null>(null);
+  const editing = page === "أهل المجلس";
+  const designing = editing || page === C.ui.create;
   const examples = useRef<Gift[]>([]);
   const [isTrial, startTrial] = useState(loc === "/demo");
   const trialTime = useRef(0);
@@ -341,6 +347,7 @@ function App() {
     radio.pause();
     resumeRadio.current = false;
     greet(0);
+    powerTV(true);
     showTV(true);
     televisionClick();
   }
@@ -352,7 +359,6 @@ function App() {
     setPage(s);
     greet(0);
 
-    if (s === C.ui.wrap || s === C.ui.create) setTour(false);
     move("");
     if (s === C.ui.wrap) sound("gift");
     else if (s === C.ui.received) sound("open");
@@ -414,7 +420,6 @@ function App() {
   useEffect(() => {
     function esc(e: KeyboardEvent) {
       if (e.key === "Escape" && !busy && !tv) {
-        if (!page) setTour(false);
         go();
       }
     }
@@ -452,7 +457,7 @@ function App() {
     const observe = new ResizeObserver(measure);
     observe.observe(node);
     return () => observe.disconnect();
-  }, [!!room, !!page, tour]);
+  }, [!!room, !!page, tv]);
   const [greeting, greet] = useState(0);
 
   const [openFailed, failOpen] = useState(false);
@@ -580,7 +585,13 @@ function App() {
   }
   function make() {
     run(async () => {
-      const result = await api("create", { name, ...look, challenge, claim });
+      const result = await api("create", {
+        name,
+        ...look,
+        family: look.family ?? familyDefaults,
+        challenge,
+        claim,
+      });
       storage.put(result.id, result.secret);
       storage.put("mine", result.id);
       location.assign("/m/" + result.id + "?share=1#owner=" + result.secret);
@@ -673,9 +684,9 @@ function App() {
   );
   return (
     <main
+      data-period={period}
       className={
         (tv ? "watching " : "") +
-        (tour && !page ? "touring " : "") +
         (r.open ? "night " : "") +
         (boom ? "boom " : "") +
         (motion === "placed" ? "receiving " : page ? "inside " : "") +
@@ -707,12 +718,24 @@ function App() {
                   : n + " " + (n > 2 && n <= 10 ? C.ui.gifts : C.ui.gift)}{" "}
                 <ChevronLeft size={14} />
               </button>
+              {selector}
               <button
-                className="kicker tour-button"
-                onClick={() => setTour(true)}
+                className="kicker"
+                onClick={() => {
+                  style(
+                    custom ?? {
+                      avatar: r.avatar,
+                      outfit: r.outfit,
+                      hair: r.hair,
+                      region: r.region ?? 0,
+                      family: r.family ?? familyDefaults,
+                    },
+                  );
+                  go("أهل المجلس");
+                }}
               >
-                <Rotate3d size={18} />
-                {C.ui.tour}
+                <Rotate3d size={17} />
+                أهل المجلس
               </button>
             </div>
             <h1
@@ -824,7 +847,8 @@ function App() {
         </div>
       )}
       <Stage
-        creating={page === C.ui.create}
+        creating={designing}
+        period={period}
         channel={channel}
         watching={tv}
         powered={powered}
@@ -832,8 +856,13 @@ function App() {
         clip={clip}
         station={radio.active ? radio.index : null}
         interact={(id) => {
+          if (id === "tvBlocked") {
+            setSound(false);
+            return;
+          }
           if (id === "tvOff") {
             powerTV(false);
+            showTV(false);
             televisionClick();
             return;
           }
@@ -842,6 +871,10 @@ function App() {
             return;
           }
           if (tv) {
+            if (id === "tvSound") {
+              toggleAudio();
+              return;
+            }
             if (id === "tvWatch") {
               powerTV(true);
               return;
@@ -866,22 +899,28 @@ function App() {
             radio.next();
           } else if (id === "tv") openTV();
           else if (id.startsWith("family")) greet((v) => v + 1);
+          else if (id === "cannon") notify("مدفع رمضان! الله يتقبّل منّا ومنكم");
+          else if (id === "fire") notify("يا زين شبّة الضو");
           else if (id === "coffee") notify(C.ui.greetings[2]);
         }}
         revealId={reveal ? chosen.id : undefined}
-        paused={!!page && !focus && page !== C.ui.create && motion !== "placed"}
+        paused={!!page && !focus && !designing && motion !== "placed"}
         gifts={
           page === C.ui.create
             ? []
             : list.map((g) => (opened.includes(g.id) ? { ...g, opened: 1 } : g))
         }
         look={
-          page === C.ui.create
+          designing
             ? look
-            : { avatar: r.avatar, outfit: r.outfit, hair: r.hair }
+            : (custom ?? {
+                avatar: r.avatar,
+                outfit: r.outfit,
+                hair: r.hair,
+                family: r.family,
+                region: r.region,
+              })
         }
-        tour={tour && !page}
-        leave={() => setTour(false)}
         open={r.open}
         select={select}
         motion={motion || (preview && tab !== 0 && tab !== 2 ? "wrapped" : "")}
@@ -890,9 +929,7 @@ function App() {
       {page && (
         <div
           className={
-            "work " +
-            (focus ? "showcase " : "") +
-            (page === C.ui.create ? "creating" : "")
+            "work " + (focus ? "showcase " : "") + (designing ? "creating" : "")
           }
         >
           <section className="panel" key={page}>
@@ -1105,6 +1142,31 @@ function App() {
                 </a>
               </>
             )}
+            {editing && (
+              <>
+                <Editor look={look} set={style} />
+                <Button
+                  cls="gold"
+                  disabled={busy}
+                  click={() =>
+                    run(async () => {
+                      if (r.owner) {
+                        await api(
+                          "profile/" + r.id,
+                          { family: look.family, region: look.region },
+                          secret,
+                        );
+                        await refresh();
+                      }
+                      setCustom(look);
+                      go();
+                    })
+                  }
+                >
+                  {r.owner ? "احفظ المجلس" : "طبّق عندي"}
+                </Button>
+              </>
+            )}
             {page === C.ui.create && (
               <>
                 <label>
@@ -1116,30 +1178,33 @@ function App() {
                     onChange={(e) => nameRoom(e.target.value)}
                   />
                 </label>
-                <p>{C.ui.avatar}</p>
-                <Choices
-                  items={C.avatars}
-                  value={look.avatar}
-                  set={(avatar) => style({ ...look, avatar, hair: 0 })}
-                />
-                {look.avatar !== 4 && (
-                  <>
-                    <small>{C.ui.outfit}</small>
-                    <Choices
-                      items={[C.ui.ivory, C.ui.navy, C.ui.camel, C.ui.wine]}
-                      colors={C.outfits}
-                      value={look.outfit}
-                      set={(outfit) => style({ ...look, outfit })}
-                    />
-                  </>
-                )}
-                {look.avatar === 0 && (
+                <Editor look={look} set={style} />
+                <details>
+                  <summary>{C.ui.avatar}</summary>
                   <Choices
-                    items={C.hair}
-                    value={look.hair}
-                    set={(hair) => style({ ...look, hair })}
+                    items={C.avatars}
+                    value={look.avatar}
+                    set={(avatar) => style({ ...look, avatar, hair: 0 })}
                   />
-                )}
+                  {look.avatar !== 4 && (
+                    <>
+                      <small>{C.ui.outfit}</small>
+                      <Choices
+                        items={[C.ui.ivory, C.ui.navy, C.ui.camel, C.ui.wine]}
+                        colors={C.outfits}
+                        value={look.outfit}
+                        set={(outfit) => style({ ...look, outfit })}
+                      />
+                    </>
+                  )}
+                  {look.avatar === 0 && (
+                    <Choices
+                      items={C.hair}
+                      value={look.hair}
+                      set={(hair) => style({ ...look, hair })}
+                    />
+                  )}
+                </details>
                 {challengeEl}
                 <Button
                   cls="gold"
@@ -1170,7 +1235,7 @@ function App() {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  <MessageCircle />
+                  <SiWhatsapp />
                   {" " + C.ui.whatsapp}
                 </a>
                 <Button cls="line" click={() => copyText(link)}>
@@ -1446,12 +1511,8 @@ function App() {
                 <h3>{C.title}</h3>
                 <img className="logo" src={C.logo} alt={C.brand} />
                 <p>{C.about}</p>
-                <div className="actions">
-                  <a href={C.contact.instagram}>{C.ui.instagram}</a>
-                  <a href={C.contact.snap}>{C.ui.snapchat}</a>
-                  <a href={C.contact.tiktok}>{C.ui.tiktok}</a>
-                  <a href={C.contact.x}>{C.ui.twitter}</a>
-                </div>
+                <Social />
+                <Gallery />
                 <a href={"mailto:" + C.contact.email}>{C.contact.email}</a>
                 <a dir="ltr" href={"tel:" + C.contact.phone}>
                   {C.contact.phone}
@@ -1466,6 +1527,7 @@ function App() {
             )}
             {page === C.ui.store && (
               <>
+                <Gallery />
                 {C.perfumes.map((p, i) => (
                   <div key={i}>
                     <Perfume i={i} />
@@ -1493,3 +1555,5 @@ createRoot(document.getElementById("root")!).render(
 );
 import "./tour.css";
 import "./heritage.css";
+
+import "./village.css";

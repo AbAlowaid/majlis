@@ -1,5 +1,5 @@
 import * as T from "three";
-import { config } from "../config";
+import { config, familyDefaults, type Look } from "../config";
 import { perfumeModel } from "./bottle";
 import {
   fabric,
@@ -20,6 +20,7 @@ export function relatives(
   host: boolean,
   entrance: boolean,
   platinum: boolean,
+  look: Look,
 ) {
   const { put, ball, rod, line, shadow, target } = b;
   const charcoal = "#292538",
@@ -42,38 +43,52 @@ export function relatives(
     for (const x of [5, 12, 239, 246]) c.fillRect(x, 0, 4, 256);
   });
   // Share one set of geometry, label and reflection textures among the four hands.
-  const gold = platinum
-    ? perfumeModel(
-        {
-          ...config.perfumes[0],
-          shape: "round",
-          label: "#eba022",
-          ink: "#44220d",
-        },
-        0,
-        true,
-      )
-    : null;
-  const people = Array.from({ length: 4 }, (_, i) => {
-    const grandpa = i === 0,
-      grandma = i === 3,
-      girl = i === 2,
-      boy = i === 1,
+  const members = look.family ?? familyDefaults,
+    region = look.region ?? 0;
+  const gold =
+    platinum || members.some((m) => m.extra === 2)
+      ? perfumeModel(
+          {
+            ...config.perfumes[0],
+            shape: "round",
+            label: "#eba022",
+            ink: "#44220d",
+          },
+          0,
+          true,
+        )
+      : null;
+  const people = members.map((m, i) => {
+    const grandpa = m.kind === 0,
+      grandma = m.kind === 1,
+      girl = m.kind === 3,
+      boy = m.kind === 2,
       kid = girl || boy;
-    const x = (host ? [-4.88, -2.16, 2.16, 4.88] : [-4.37, -1.62, 1.52, 4.32])[
-        i
-      ],
-      skin = ["#c78051", "#dc9061", "#e9a574", "#cd855b"][i];
-    const dress = grandpa
-      ? white
+    const x =
+      members.length === 4
+        ? (host ? [-4.88, -2.16, 2.16, 4.88] : [-4.37, -1.62, 1.52, 4.32])[i]
+        : (i - (members.length - 1) / 2) *
+            Math.min(2.7, 9.7 / Math.max(1, members.length - 1)) +
+          (host ? (i < members.length / 2 ? -1 : 1) : 0);
+    const skin = config.skins[m.skin],
+      hair = ["#402120", "#864826", "#231919"][m.hair];
+    const accent = ["#b12f27", "#117a83", "#36775c", "#ad2343", "#795032"][
+      region
+    ];
+    const dress = m.dress
+      ? config.fabrics[m.dress]
       : grandma
-        ? charcoal
+        ? ["#292538", "#243b50", "#213e39", "#32233f", "#522734"][region]
         : girl
-          ? "#f6a322"
-          : "#fff7dd";
+          ? ["#f6a322", "#20989c", "#4a9481", "#842b55", "#9b4734"][region]
+          : region === 4
+            ? "#93634b"
+            : white;
     const seated = group(root, x, 0.62, kid ? -4.3 : -4.95);
     seated.rotation.y = -x * 0.081;
-    seated.scale.setScalar(kid ? 0.81 : 1.12);
+    seated.scale.setScalar(
+      (kid ? 0.81 : 1.12) * Math.min(1, 4.3 / members.length),
+    );
     const ink = "#321a1a";
     shadow(seated, 0, 0.3, 3.1, 2.65);
     // Folded knees, tunic, embroidered placket and cuffs.
@@ -112,7 +127,61 @@ export function relatives(
     for (let j = 0; j < 3; j++)
       ball(seated, honey, 0, 1.15 - j * 0.15, 0.683 + j * 0.014, 0.049);
     const head = group(seated, 0, 2.65, 0.075);
-    const scarf: Paint = grandma ? charcoal : grandpa ? check : hair;
+    const scarf: Paint = grandma
+      ? [dress, "#cfab87", "#8a3042"][m.hair]
+      : grandpa
+        ? m.hair === 1
+          ? white
+          : m.hair === 2
+            ? "#8a4931"
+            : region === 1 || region === 2
+              ? white
+              : check
+        : hair;
+    if (m.extra === 3 || (region === 3 && m.extra === 0))
+      for (let k = -4; k <= 4; k++)
+        ball(
+          head,
+          [ivory, honey, red, teal][(k + 4) & 3],
+          k * 0.193,
+          0.61 - 0.022 * k * k,
+          0.84 - 0.018 * k * k,
+          0.12,
+        );
+    if (boy && m.hair === 2) ball(head, ivory, 0, 0.81, 0, 0.94, 0.38, 0.85);
+    if (girl && m.hair === 2)
+      for (const s of [-1, 1])
+        ball(head, accent, s * 0.68, 0.7, 0.48, 0.32, 0.25, 0.17);
+    if (!kid || girl)
+      for (const side of [-1, 1])
+        for (let j = 0; j < 6; j++)
+          put(
+            seated,
+            "block",
+            j % 2 ? honey : accent,
+            side * (0.19 + 0.05 * j),
+            1.4 - 0.125 * j,
+            0.689,
+            0.112,
+            0.105,
+            0.056,
+            0,
+            0,
+            pi / 4,
+          );
+    if (grandpa)
+      for (const s of [-1, 1])
+        ball(
+          head,
+          hair,
+          0.13 * s,
+          -0.278,
+          0.925,
+          0.175,
+          0.048,
+          0.047,
+          s * 0.24,
+        );
     if (!boy) {
       ball(head, scarf, 0, 0.07, -0.22, 1.04, 1.09, 0.94);
       for (const s of [-1, 1]) {
@@ -179,7 +248,7 @@ export function relatives(
       }
     }
     if (grandpa) {
-      ball(head, check, 0, 0.69, -0.04, 1.036, 0.5, 0.986);
+      ball(head, scarf, 0, 0.69, -0.04, 1.036, 0.5, 0.986);
       for (const y of [0.855, 0.969])
         put(head, "ring", "#211a20", 0, y, -0.035, 0.961, 0.908, 0.81, pi / 2);
       for (const s of [-1, 1]) {
@@ -199,19 +268,9 @@ export function relatives(
       ball(head, white, 0, -0.898, 0.547, 0.474, 0.304, 0.27);
     }
     if (grandma) {
-      ball(head, charcoal, 0, -0.959, 0.141, 0.842, 0.28, 0.64);
+      ball(head, scarf, 0, -0.959, 0.141, 0.842, 0.28, 0.64);
       for (const s of [-1, 1]) {
-        ball(
-          head,
-          charcoal,
-          0.41 * s,
-          0.75,
-          0.36,
-          0.654,
-          0.269,
-          0.41,
-          -s * 0.33,
-        );
+        ball(head, scarf, 0.41 * s, 0.75, 0.36, 0.654, 0.269, 0.41, -s * 0.33);
         put(head, "ring", honey, s * 0.875, -0.38, 0.48, 0.097, 0.146, 0.1);
       }
     }
@@ -249,7 +308,7 @@ export function relatives(
         0.055,
         0.034,
       );
-      if (grandma)
+      if (m.extra === 1)
         put(
           head,
           "ring",
@@ -274,7 +333,7 @@ export function relatives(
           -s * 0.24,
         );
     }
-    if (grandma)
+    if (m.extra === 1)
       rod(head, "#995933", [-0.14, 0, 0.939], [0.14, 0, 0.939], 0.024);
     ball(head, skin, 0, -0.144, 0.941, 0.106, 0.093, 0.088);
     const y = grandpa ? -0.446 : -0.36;
@@ -320,7 +379,7 @@ export function relatives(
       [-side * 0.425, 0.904, 0.807],
       0.223,
     );
-    const bottle = gold?.clone();
+    const bottle = platinum || m.extra === 2 ? gold?.clone() : undefined;
     ball(seated, skin, -side * 0.398, 0.916, 0.882, 0.19);
     if (bottle) {
       const hand = group(seated, -side * 0.49, 0.91, 1.06);
@@ -379,7 +438,7 @@ export function relatives(
       );
     }
     target(seated, "family" + i, 0, 1.89, 0.12, 2.38, 3.84, 1.91);
-    return { head, arm, side, bottle };
+    return { head, arm, side, bottle, seated, kid };
   });
   const cat = group(root, -4.48, 0.12, 2.33);
   cat.rotation.y = 0.44;
@@ -461,6 +520,11 @@ export function relatives(
   );
   ball(tail, cream, -0.913, 0.461, 0, 0.108, 0.189, 0.105);
   target(cat, "cat", 0, 1, 0, 1.7, 2.14, 1.34);
+  const toy = group(root);
+  ball(toy, red, 0, 0, 0, 0.23);
+  put(toy, "ring", ivory, 0, 0, 0, 0.226, 0.226, 0.22);
+  const kids = people.filter((p) => p.kid);
+  toy.visible = false;
   let last = entrance ? 0.35 : -10,
     who = 2,
     pet = -10;
@@ -474,7 +538,21 @@ export function relatives(
     },
     animate(t: number, reduce: boolean) {
       if (reduce) return;
-      people.forEach(({ head, arm, side, bottle }, i) => {
+      const play = (t + 2) % 23,
+        pass = kids.length >= 2 && play < 4 && t - last > 2.2;
+      toy.visible = pass;
+      if (pass) {
+        const u = (1 - Math.cos(play * pi)) / 2;
+        toy.position.lerpVectors(
+          kids[0].seated.position,
+          kids[1].seated.position,
+          u,
+        );
+        toy.position.y += 1.45 + 1.55 * Math.abs(Math.sin(play * pi));
+        toy.position.z += 1.18;
+        toy.rotation.z = t * 5;
+      }
+      people.forEach(({ head, arm, side, bottle, seated, kid }, i) => {
         const elapsed = t - last;
         const wave =
           who === i && elapsed > 0 && elapsed < 2.12
@@ -488,12 +566,41 @@ export function relatives(
         head.rotation.z = 0.048 * Math.sin(t * 0.89 + i) - side * wave * 0.104;
         arm.rotation.z = side * wave * (1.68 + 0.26 * Math.sin(elapsed * 13));
         arm.rotation.x = -wave * 0.55;
+        const chat = (t + (i % 2) * 0.33) % 13,
+          chatting = Math.sin(pi * Math.min(1, chat / 4));
+        const turn = (i % 2 ? -1 : 1) * chatting;
+        const reply = t - last - 0.58;
+        const response =
+          i !== who && Math.abs(who - i) === 1 && reply > 0 && reply < 2
+            ? Math.sin((reply * pi) / 2)
+            : 0;
+        head.rotation.y += turn * 0.52 + response * Math.sign(who - i) * 0.52;
+        head.rotation.x +=
+          chatting * 0.12 * Math.sin(chat * 7) +
+          response * 0.15 * Math.sin(reply * 9);
+        seated.position.y =
+          0.62 +
+          0.023 * Math.sin(t * 2 + i) +
+          0.055 * chatting * Math.abs(Math.sin(chat * 5));
+        if (pass && kid) {
+          head.rotation.y = (toy.position.x - seated.position.x) * 0.23;
+          head.rotation.x = -0.26 * Math.abs(Math.sin(play * pi));
+          arm.rotation.z = side * (1.18 + 0.47 * Math.cos(play * pi));
+        }
+        if (t - pet < 2 && kid) {
+          head.rotation.y = -0.58;
+          head.rotation.x = 0.3;
+        }
         if (bottle) {
           bottle.rotation.y = 0.12 * Math.sin(t * 1.8 + i) + wave * 0.44;
           bottle.rotation.z = side * wave * 0.14;
         }
       });
       const k = Math.min(1, (t - pet) / 1.25);
+      const chase = Math.sin(pi * Math.min(1, ((t + 4) % 29) / 6)) ** 2;
+      cat.position.x = -4.48 + 2.6 * chase;
+      cat.position.z = 2.33 + 2.5 * chase;
+      cat.rotation.y = 0.44 + chase;
       cat.position.y = 0.12 + Math.abs(Math.sin(k * 2 * pi)) * (1 - k) * 0.94;
       face.rotation.z = 0.13 * Math.sin(t * 1.6) + 0.42 * Math.sin(k * 2 * pi);
       face.rotation.y = 0.29 * Math.sin(t * 0.84);

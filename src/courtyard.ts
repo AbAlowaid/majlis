@@ -1,3 +1,5 @@
+import { village } from "./Village";
+import type { Look } from "../config";
 import * as T from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { config, platinumAt } from "../config";
@@ -121,7 +123,13 @@ function palmFronds() {
   g.computeVertexNormals();
   return g;
 }
-function house(b: Tools, root: T.Group, night: boolean) {
+function house(
+  b: Tools,
+  root: T.Group,
+  night: boolean,
+  region: number,
+  period: number,
+) {
   const { put, box, rod, ball, line, target, shadow } = b;
   let seed = 29;
   function rnd() {
@@ -129,7 +137,9 @@ function house(b: Tools, root: T.Group, night: boolean) {
     return seed / 4294967296;
   }
   const mud = fabric(512, (c) => {
-    c.fillStyle = "#e9af70";
+    c.fillStyle = ["#e9af70", "#efdfbc", "#d8c68c", "#ad8366", "#be8058"][
+      region
+    ];
     c.fillRect(0, 0, 512, 512);
     for (let i = 0; i < 15500; i++) {
       c.fillStyle = i % 2 ? "#fff3c530" : "#85441b20";
@@ -229,7 +239,7 @@ function house(b: Tools, root: T.Group, night: boolean) {
     const front = i === 0,
       back = i === 2;
     const z = -13,
-      H = front ? 8.75 : back ? 3.6 : 6.22;
+      H = front ? 8.75 : back ? 1.2 : 6.22;
     function wall(x: number, w: number, h: number, y = 0) {
       box(o, mud, x, y + h / 2, z, w, h, 1.1);
       box(o, "#cb8044", x, y + h - 0.51, z + 0.54, w, 0.19, 0.2);
@@ -272,6 +282,20 @@ function house(b: Tools, root: T.Group, night: boolean) {
       }
     }
     if (front) {
+      if (region === 4)
+        for (let j = -12; j <= 12; j++)
+          box(
+            o,
+            j % 2 ? wood : ivory,
+            j,
+            8.33,
+            z + 0.72,
+            0.7,
+            0.62,
+            0.14,
+            0,
+            pi / 4,
+          );
       for (const s of [-1, 1]) {
         wall(s * 8.15, 11.7, H);
         box(o, ivory, 2.49 * s, 3.43, z + 0.674, 0.44, 6.86, 0.34);
@@ -281,7 +305,7 @@ function house(b: Tools, root: T.Group, night: boolean) {
         for (let j = 0; j < 7; j++)
           box(
             hinge,
-            j % 2 ? "#16746d" : "#146861",
+            ["#146861", "#35608c", "#387055", "#913242", "#673126"][region],
             -s * (0.16 + j * 0.316),
             3.26,
             0,
@@ -355,6 +379,28 @@ function house(b: Tools, root: T.Group, night: boolean) {
       if (!back) {
         const x = s * 6.41,
           y = front ? 4.415 : 2.7;
+        if (region === 1 || region === 2) {
+          const paint = region === 1 ? "#206572" : "#497142";
+          for (let j = -6; j <= 6; j++)
+            box(o, paint, x + j * 0.27, y, z + 1.43, 0.118, 4.2, 0.3);
+          for (let h of [-2, -1, 1, 2])
+            box(o, paint, x, y + h, z + 1.5, 3.84, 0.24, 0.54);
+        }
+        if (region === 3 || region === 4)
+          for (let j = -9; j <= 9; j++)
+            for (let row = 0; row < 2; row++)
+              box(
+                o,
+                [red, teal, ivory, honey][(j + 10 + row) % 4],
+                x + j * 0.51,
+                H - 0.6 - row * 0.46,
+                z + 0.62,
+                0.34,
+                0.34,
+                0.12,
+                0,
+                pi / 4,
+              );
         box(o, ivory, x, y, z + 0.64, 3.05, 3.45, 0.28);
         box(o, wood, x, y, z + 0.837, 2.76, 3.14, 0.23);
         box(o, "#4e291e", x, y, z + 0.963, 2.45, 2.81, 0.09);
@@ -424,23 +470,7 @@ function house(b: Tools, root: T.Group, night: boolean) {
       }
     }
   }
-  for (let i = 0; i < 28; i++) {
-    const a = (2 * pi * i) / 28,
-      h = rnd() * 5 + 4;
-    put(
-      root,
-      "soft",
-      i % 2 ? "#cf8b4d" : "#d9ab71",
-      Math.cos(a) * 31,
-      h / 2,
-      Math.sin(a) * 31,
-      7,
-      h,
-      7,
-      0,
-      a,
-    );
-  }
+  const outside = village(root, b, region, period, leaf, leafMaterial);
   palm(root, 3, -23, 10.9);
   palm(root, -3.1, -19.4, 8.52);
   // A shaded lane, seen through the hinged doors and from the high camera.
@@ -492,6 +522,7 @@ function house(b: Tools, root: T.Group, night: boolean) {
   let door = false,
     angle = 0;
   return {
+    outside,
     toggle() {
       door = !door;
     },
@@ -517,12 +548,15 @@ function house(b: Tools, root: T.Group, night: boolean) {
 
 export function courtyard(
   scene: T.Scene,
-  night: boolean,
+  period: number,
+  look: Look,
   count: number,
   hit: T.Mesh[],
   host: boolean,
   entrance: boolean,
 ) {
+  const night = period === 3,
+    region = look.region ?? 0;
   const b = workshop(hit),
     root = group(scene, 0, -1.89, 0);
   const { box, ball, rod, put, line, shadow, target } = b;
@@ -532,8 +566,16 @@ export function courtyard(
       side: T.BackSide,
       depthWrite: false,
       uniforms: {
-        high: { value: new T.Color(night ? "#69446e" : "#64b2ec") },
-        low: { value: new T.Color(night ? "#ffc06f" : "#fff3cb") },
+        high: {
+          value: new T.Color(
+            ["#60b8de", "#479ee5", "#ad5985", "#101839"][period],
+          ),
+        },
+        low: {
+          value: new T.Color(
+            ["#fff6ce", "#d8efff", "#ffb452", "#514570"][period],
+          ),
+        },
       },
       vertexShader: `varying float height;void main(){height=position.y/76.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
       fragmentShader: `varying float height;uniform vec3 high,low;void main(){gl_FragColor=vec4(mix(low,high,smoothstep(-.05,.46,height)),1.);
@@ -549,8 +591,9 @@ export function courtyard(
   ground.rotation.x = -pi / 2;
   ground.receiveShadow = true;
   root.add(ground);
-  const home = house(b, root, night);
-  const rug = textile(0);
+  const home = house(b, root, night, region, period);
+  const rug = textile(region);
+  rug.color.set([0xffffff, 0x8fcaff, 0x86ffc4, 0xffadff, 0xedbc83][region]);
   if (count >= 3) {
     box(root, rug, 0, 0.036, 0.3, 14.5, 0.048, 12.4);
     for (let j = -46; j <= 46; j++)
@@ -566,7 +609,9 @@ export function courtyard(
       );
   }
   const woven = fabric(256, (c) => {
-    c.fillStyle = "#ab231e";
+    c.fillStyle = ["#ab231e", "#205473", "#266d56", "#612656", "#733128"][
+      region
+    ];
     c.fillRect(0, 0, 256, 256);
     for (let j = 0; j < 2; j++) {
       const y = 64 + 128 * j;
@@ -636,7 +681,7 @@ export function courtyard(
   for (const s of [-1, 1]) sofa(8.5 * s, 0.55, (-pi / 2) * s, 3);
   sofa(0, 9.7, pi, 4);
   shadow(root, 0, 1.1, 11.7, 8.86, 0.086);
-  const family = relatives(root, b, host, entrance, count >= platinumAt);
+  const family = relatives(root, b, host, entrance, count >= platinumAt, look);
   // A wooden CRT on splayed legs. Keep the speaker and tuning controls on
   // the case, so they still read from the side when circling the family.
   const consoleTable = group(root, -6.39, 0.09, -3.05);
@@ -889,7 +934,10 @@ export function courtyard(
     activate(id: string, time: number) {
       if (id === "door") home.toggle();
       else if (id === "coffee") lastPour = time;
-      else family.touch(id, time);
+      else {
+        family.touch(id, time);
+        home.outside.touch(id, time);
+      }
     },
     frame(
       t: number,
@@ -916,6 +964,7 @@ export function courtyard(
       lowerDial.rotation.z = -dialTV.rotation.z;
       home.update(camera, Math.min(0.15, t - prev), reduced);
       prev = t;
+      home.outside.frame(t, reduced);
       family.animate(t, reduced);
       const v = reduced ? 0 : t;
       flock.position.set(

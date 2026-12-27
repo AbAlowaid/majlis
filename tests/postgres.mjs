@@ -105,7 +105,17 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
   await production("delete/" + home.id, official.secret, {}, 403);
   assert.equal((await production("admin", admin, {})).counts.rooms, 0);
   const look = { name: "محمد", avatar: 0, outfit: 1, hair: 2 };
-  const { id, secret } = await request("create", look);
+  const family = [{ kind: 2, skin: 3, dress: 2, hair: 1, extra: 2 }];
+  const { id, secret } = await request("create", {
+    ...look,
+    family,
+    region: 3,
+  });
+  assert.deepEqual((await request("room/" + id)).family, family);
+  await request("profile/" + id, { family, region: 1 }, "", 403);
+  await request("profile/" + id, { family, region: 1 }, secret);
+  assert.equal((await request("room/" + id)).region, 1);
+  await request("profile/" + id, { family, region: 7 }, secret, 400);
   const gift = {
     sender: "أحمد",
     message: "رسالة خاصة",

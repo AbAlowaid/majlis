@@ -1,6 +1,8 @@
 /// <reference types="youtube" />
 import { useEffect, useRef, useState } from "react";
 import {
+  Volume2,
+  VolumeX,
   ArrowRight,
   ChevronLeft,
   ChevronRight,
@@ -54,12 +56,16 @@ export function Broadcast({
   const latest = useRef({ interact, quiet, watching });
   latest.current = { interact, quiet, watching };
   const nearVolume = useRef(100);
+  const active = useRef(current.id);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     const node = host.current!;
     const frame = document.createElement("iframe");
     const query = new URLSearchParams({
       autoplay: "1",
+      controls: "0",
+      fs: "0",
+      iv_load_policy: "3",
       playsinline: "1",
       rel: "0",
       hl: "ar",
@@ -85,7 +91,11 @@ export function Broadcast({
             onReady({ target }) {
               if (disposed) return;
               player.current = target;
+              if (active.current !== current.id)
+                target.loadVideoById(active.current);
               if (latest.current.quiet) target.mute();
+              else target.unMute();
+              if (!document.hidden) target.playVideo();
               nearVolume.current = target.getVolume() ?? 100;
               if (!latest.current.watching)
                 target.setVolume(Math.round(nearVolume.current * 0.52));
@@ -94,6 +104,13 @@ export function Broadcast({
             onStateChange({ data }) {
               if (!disposed && data === YT.PlayerState.ENDED)
                 latest.current.interact("tvEnded");
+            },
+            onAutoplayBlocked({ target }) {
+              if (!disposed && !document.hidden && !target.isMuted()) {
+                target.mute();
+                if (!latest.current.quiet) latest.current.interact("tvBlocked");
+                target.playVideo();
+              }
             },
             onError() {
               if (!disposed) setFailed(true);
@@ -110,7 +127,19 @@ export function Broadcast({
       control?.destroy();
       node.replaceChildren();
     };
-  }, [current, show]);
+  }, []);
+  useEffect(() => {
+    if (active.current === current.id) return;
+    active.current = current.id;
+    setFailed(false);
+    const glass = host.current?.parentElement;
+    if (glass) {
+      glass.classList.remove("tuning");
+      void glass.offsetWidth;
+      glass.classList.add("tuning");
+    }
+    player.current?.loadVideoById(current.id);
+  }, [current]);
   useEffect(() => {
     if (quiet) player.current?.mute();
     else player.current?.unMute();
@@ -136,7 +165,12 @@ export function Broadcast({
   }, [watching, current]);
   return (
     <>
+      <div className="station-id">
+        <span>CH {String(channel + 1).padStart(2, "0")}</span>
+        {show.name}
+      </div>
       <div ref={host} className="tv-player" hidden={failed} />
+      <div className="station-title">{current.title}</div>
       {failed && (
         <button className="tv-error" onClick={() => interact("tvClip")}>
           {C.ui.tvUnavailable}
@@ -151,8 +185,9 @@ export default function Television({
   clip,
   interact,
   flat,
+  quiet,
   powered,
-}: Program & { flat: boolean; powered: boolean }) {
+}: Program & { quiet: boolean; flat: boolean; powered: boolean }) {
   const back = useRef<HTMLButtonElement>(null);
   const show = C.television[channel];
   const current = show.clips[clip];
@@ -220,7 +255,7 @@ export default function Television({
           >
             <ChevronRight />
           </button>
-          <div aria-live="polite" aria-atomic="true">
+          <div key={current.id} aria-live="polite" aria-atomic="true">
             <strong>{show.name}</strong>
             <small>{current.title}</small>
           </div>
@@ -239,7 +274,12 @@ export default function Television({
                 onClick={() => interact("tvPreviousClip")}
               >
                 <SkipForward size={18} />
-                {C.ui.prevClip}
+              </button>
+              <button
+                aria-label={quiet ? C.ui.unmute : C.ui.mute}
+                onClick={() => interact("tvSound")}
+              >
+                {quiet ? <VolumeX size={17} /> : <Volume2 size={17} />}
               </button>
               <b dir="ltr">
                 {clip + 1} / {show.clips.length}
@@ -251,9 +291,11 @@ export default function Television({
               {C.ui.watch}
             </button>
           )}
-          <button onClick={() => interact("tvClip")}>
+          <button
+            aria-label={C.ui.switchClip}
+            onClick={() => interact("tvClip")}
+          >
             <SkipBack size={17} />
-            {C.ui.switchClip}
           </button>
         </div>
       </div>

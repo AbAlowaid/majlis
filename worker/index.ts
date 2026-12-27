@@ -120,7 +120,13 @@ async function route(req: Request, env: Env) {
   };
   const options = async () => {
     const own = Object.fromEntries(
-      (await rows("SELECT * FROM settings")).map((x) => [x.key, x.value]),
+      (
+        await rows(
+          "SELECT * FROM settings WHERE key IN ('ramadan','eid','code','expires',?,?)",
+          "sunset:" + C.seasons.ramadan.date,
+          "sunset:" + C.seasons.eid.date,
+        )
+      ).map((x) => [x.key, x.value]),
     );
     const base = defaults();
     for (const season of ["ramadan", "eid"] as const) {
@@ -274,6 +280,28 @@ async function route(req: Request, env: Env) {
     }
     requireOk(b && typeof b === "object");
   }
+  function profile(profileId: string) {
+    const region = index(b.region ?? 0, C.regions);
+    requireOk(
+      Array.isArray(b.family) && b.family.length > 0 && b.family.length <= 6,
+    );
+    const family = b.family.map((m: RecordRow) => {
+      requireOk(m && typeof m === "object");
+      return {
+        kind: index(m.kind, C.avatars.slice(0, 4)),
+        skin: index(m.skin, C.skins),
+        dress: index(m.dress, C.fabrics),
+        hair: index(m.hair, [0, 1, 2]),
+        extra: index(m.extra, [0, 1, 2, 3]),
+      };
+    });
+    return sql(
+      "INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+      "family:" + profileId,
+      JSON.stringify({ region, family }),
+    );
+  }
+
   async function human() {
     if (local) return;
     requireOk(
@@ -384,7 +412,9 @@ async function route(req: Request, env: Env) {
     const avatar = index(b.avatar, C.avatars),
       outfit = index(b.outfit, C.outfits),
       hair = index(b.hair, C.hair);
+
     await db.batch([
+      ...(b.family !== undefined ? [profile(id)] : []),
       sql(
         "INSERT INTO rooms VALUES(?,?,?,?,?,?,?,?,CASE WHEN EXISTS(SELECT 1 FROM gifts WHERE claim=? AND reply IS NULL AND room<>?) THEN 1 ELSE 0 END)",
         id,
@@ -493,6 +523,14 @@ async function route(req: Request, env: Env) {
     return json({
       id: r.id,
       name: r.name,
+      ...JSON.parse(
+        (
+          await first(
+            "SELECT value FROM settings WHERE key=?",
+            "family:" + r.id,
+          )
+        )?.value || "{}",
+      ),
       avatar: r.avatar,
       outfit: r.outfit,
       hair: r.hair,
@@ -559,9 +597,14 @@ async function route(req: Request, env: Env) {
     return json({ ok: true });
   }
   requireOk(owner, C.ui.denied, 403);
-  if (action === "delete") {
+  if (action === "profile") {
+    await profile(r.id).run();
+  } else if (action === "delete") {
     requireOk(!official, C.ui.denied, 403);
-    await sql("DELETE FROM rooms WHERE id=?", r.id).run();
+    await db.batch([
+      sql("UPDATE settings SET value='{}' WHERE key=?", "family:" + r.id),
+      sql("DELETE FROM rooms WHERE id=?", r.id),
+    ]);
   } else if (action === "remove") {
     await sql("DELETE FROM gifts WHERE id=? AND room=?", b.gift, r.id).run();
   } else if (action === "open") {

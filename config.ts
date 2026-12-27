@@ -1,6 +1,33 @@
 export type Season = "ramadan" | "eid";
 export const platinumAt = 30;
+export type Member = {
+  kind: number;
+  skin: number;
+  dress: number;
+  hair: number;
+  extra: number;
+};
+export const familyDefaults: Member[] = [0, 2, 3, 1].map((kind, i) => ({
+  kind,
+  skin: [2, 1, 0, 2][i],
+  dress: 0,
+  hair: 0,
+  extra: i === 3 ? 1 : 0,
+}));
 export const config = {
+  regions: ["نجدي", "حجازي", "شرقاوي", "جنوبي", "شمالي"],
+  times: ["الصباح", "الظهر", "المساء", "الليل"],
+  skins: ["#f7bc87", "#e39b69", "#c67c4d", "#99512f", "#663620"],
+  fabrics: [
+    "#fff7de",
+    "#fffbef",
+    "#24233b",
+    "#165c57",
+    "#933646",
+    "#bf8337",
+    "#677896",
+  ],
+  films: ["العنبر ودوبامين", "فخامة العطور", "روائح الفنادق", "عمبر"],
   title: "مجلس جزل",
   brand: "جزل",
   logo: "/jzl.png",
@@ -62,7 +89,7 @@ export const config = {
       shape: "round",
       label: "#19140f",
       ink: "#ebc174",
-      image: "/perfumes/7.webp",
+      image: "/jazl/8.jpg",
       url: "https://jzl10.com/products/jzl",
       color: 0,
     },
@@ -74,7 +101,7 @@ export const config = {
       shape: "slim",
       label: "#fff0bc",
       ink: "#181313",
-      image: "/perfumes/1.webp",
+      image: "/jazl/1.jpg",
       url: "https://jzl10.com/products/دوبامين",
       color: 0,
     },
@@ -98,7 +125,7 @@ export const config = {
       shape: "medallion",
       label: "#8c3b10",
       ink: "#fed576",
-      image: "/perfumes/9.webp",
+      image: "/jazl/0.jpg",
       url: "https://jzl10.com/products/جزل-كمبوديا-",
       color: 0,
     },
@@ -110,7 +137,7 @@ export const config = {
       shape: "round",
       label: "#83a444",
       ink: "#120f0e",
-      image: "/perfumes/2.webp",
+      image: "/jazl/6.jpg",
       url: "https://jzl10.com/products/garden",
       color: 0,
     },
@@ -122,7 +149,7 @@ export const config = {
       shape: "round",
       label: "#419ac4",
       ink: "#171313",
-      image: "/perfumes/3.webp",
+      image: "/jazl/5.jpg",
       url: "https://jzl10.com/products/aroma",
       color: 0,
     },
@@ -134,7 +161,7 @@ export const config = {
       shape: "round",
       label: "#d85d82",
       ink: "#171313",
-      image: "/perfumes/4.webp",
+      image: "/jazl/7.jpg",
       url: "https://jzl10.com/products/عطر-love",
       color: 0,
     },
@@ -146,7 +173,7 @@ export const config = {
       shape: "round",
       label: "#210e0c",
       ink: "#edca80",
-      image: "/perfumes/5.webp",
+      image: "/jazl/4.jpg",
       url: "https://jzl10.com/products/عطر-سبايسي",
       color: 0,
     },
@@ -158,7 +185,7 @@ export const config = {
       shape: "round",
       label: "#b4b3ae",
       ink: "#1a1613",
-      image: "/perfumes/6.webp",
+      image: "/jazl/9.jpg",
       url: "https://jzl10.com/products/patchouli",
       color: 0,
     },
@@ -170,7 +197,7 @@ export const config = {
       shape: "slim",
       label: "#ffbf49",
       ink: "#18130f",
-      image: "/perfumes/8.webp",
+      image: "/jazl/2.jpg",
       url: "https://jzl10.com/products/amber",
       color: 0,
     },
@@ -353,7 +380,7 @@ export const config = {
     nextChannel: "القناة التالية",
     prevChannel: "القناة السابقة",
     tvPrivacy:
-      "عند فتح التلفزيون، تُحمّل صور المقاطع من يوتيوب. إذا شغّلت مقطع، يعرضه مشغّل يوتيوب داخل المجلس بوضع الخصوصية المحسّنة، وتنطبق سياسة يوتيوب.",
+      "عند فتح التلفزيون، يعرض المقطع تلقائيًا عبر مشغّل يوتيوب داخل المجلس بوضع الخصوصية المحسّنة، وتنطبق سياسة يوتيوب.",
     radioPause: "إيقاف التلاوة مؤقتًا",
     radioResume: "متابعة التلاوة",
     radioNext: "السورة التالية",
@@ -373,7 +400,7 @@ export const config = {
     howAudio:
       "صوت الهوا والطيور يخفّ وقت التلاوة. زر الصوت يكتم المجلس والراديو مع بعض.",
     howPlay:
-      "اضغط على أهل المجلس يرحّبون فيك، واضغط على الراديو لسماع القرآن. كل ضغطة تنقلك للسورة التالية. اضغط على التلفزيون وبدّل القنوات من أزراره. اضغط على صورة المقطع عشان يشتغل داخل التلفزيون. ارجع للمجلس وبيستمر المقطع، أو طفّه من زر التشغيل. اسحب بإصبعك عشان تلفّ حول المجلس، واضغط على الباب عشان تفتحه.",
+      "اضغط على أهل المجلس يرحّبون فيك، واضغط على الراديو لسماع القرآن. كل ضغطة تنقلك للسورة التالية. اضغط على التلفزيون وبدّل القنوات من أزراره. المقطع يشتغل تلقائيًا. ارجع للمجلس وبيستمر المقطع، أو طفّه من زر التشغيل. اسحب بإصبعك عشان تلفّ حول المجلس، واضغط على الباب عشان تفتحه.",
     tryMine: "جرّب فتح هديتك",
     part: "من",
     retryOpen: "حاول تفتحها مرّة ثانية",
@@ -591,7 +618,13 @@ export const config = {
     "shit",
   ],
 };
-export type Look = { avatar: number; outfit: number; hair: number };
+export type Look = {
+  region?: number;
+  family?: Member[];
+  avatar: number;
+  outfit: number;
+  hair: number;
+};
 export type Wrap = {
   city: number;
   ribbon: number;

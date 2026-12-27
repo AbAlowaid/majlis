@@ -14,7 +14,7 @@ import {
 import { printBox, texture, label, tag, positions } from "./art";
 
 export type StageData = {
-  tour?: boolean;
+  period?: number;
   creating?: boolean;
   station: number | null;
   channel: number;
@@ -494,7 +494,7 @@ function build(scene: T.Scene, data: StageData) {
     const n = Math.min(data.gifts.length, 12);
     // Oval turned wood and brass table
     const base = group(table);
-    if (data.creating) base.scale.y = 0.38;
+
     base.scale.z = 0.79;
     lathe(
       base,
@@ -768,7 +768,7 @@ export function mount(
     fail();
     return;
   }
-  const world = !data.focus && !data.creating;
+  const world = !data.focus;
   const entrance = world && !canvas.dataset.visited;
   if (world) canvas.dataset.visited = "1";
   const scene = new T.Scene(),
@@ -821,7 +821,8 @@ export function mount(
   const yard = world
     ? courtyard(
         scene,
-        data.open,
+        data.period ?? 1,
+        data.look,
         data.gifts.length,
         hit,
         data.look.avatar !== 4,
@@ -829,9 +830,25 @@ export function mount(
       )
     : null;
   if (world) {
+    const period = data.period ?? 1;
+    scene.children.forEach((o) => {
+      if (o instanceof T.HemisphereLight) {
+        o.color.set([0xf2ffff, 0xfff9f0, 0xffc6af, 0x9fbaff][period]);
+        o.groundColor.set([0xffefd7, 0xffddbc, 0xff9c68, 0xb37b89][period]);
+        o.intensity = [1.72, 1.61, 1.34, 0.94][period];
+      }
+      if (o instanceof T.DirectionalLight) {
+        o.intensity *= [0.94, 1, 0.81, 0.34][period];
+        o.color.set([0xfff7e8, 0xffe1ba, 0xffac62, 0xaabfff][period]);
+      }
+    });
     table.scale.setScalar(0.823);
     table.position.set(0, -0.595, 1.4);
-    scene.fog = new T.Fog(data.open ? "#ffbe87" : "#fff0ce", 29, 63);
+    scene.fog = new T.Fog(
+      ["#f7f6df", "#fff0ce", "#ffa778", "#393660"][data.period ?? 1],
+      32,
+      67,
+    );
     table.traverse((o) => {
       if (
         o instanceof T.Mesh &&
@@ -869,9 +886,15 @@ export function mount(
         sound("smoke");
         return;
       }
-      if (yard && /^(family[0-3]|cat|door|radio|tv|coffee)$/.test(id)) {
+      if (
+        yard &&
+        /^(family[0-5]|cannon|lantern|fire|camel|cat|door|radio|tv|coffee)$/.test(
+          id,
+        )
+      ) {
         yard.activate(id, (performance.now() - t0) / 1000);
         activeUntil = performance.now() + 2200;
+        if (id === "cannon") sound("cannon");
         if (id === "door") sound("gift");
         if (id === "coffee") sound("glass");
         canvas.dataset.lastAction = id;
@@ -892,7 +915,7 @@ export function mount(
     if (!w || !h) return;
     const ratio = Math.min(
       devicePixelRatio,
-      live.current.tour ? 1.25 : 1.6,
+      1.45,
       Math.sqrt(1250000 / (w * h)),
     );
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
@@ -911,7 +934,7 @@ export function mount(
       cam.right = -cam.left;
     }
     interaction.fit();
-    interaction.frame(performance.now(), !!live.current.tour);
+    interaction.frame(performance.now(), !!live.current.creating);
     prev = -1000;
   }
   const resize = new ResizeObserver(size);
@@ -947,7 +970,7 @@ export function mount(
           : 80;
     if (now - prev < interval) return;
     prev = now;
-    interaction.frame(now, !!live.current.tour, live.current.watching);
+    interaction.frame(now, !!live.current.creating, live.current.watching);
     const t = (now - t0) * 0.001,
       phase = reduced ? 0 : t;
     if (lid && flask) {

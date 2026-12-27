@@ -40,11 +40,13 @@ const localOrigin = "http://127.0.0.1:" + worker.port;
 const publicRoutes =
   /^\/(?:demo|how|privacy|store|m\/(?:example|[0-9a-f]{32})|og\/(?:example|[0-9a-f]{32})\.png|go\/\d+\/(?:open|catalog|sent)|api\/(?:home|room\/(?:example|[0-9a-f]{32})))?$/;
 const forms =
-  /^\/api\/(?:create|(?:send|report)\/(?:example|[0-9a-f]{32})|(?:delete|remove|open)\/[0-9a-f]{32})$/;
+  /^\/api\/(?:create|(?:send|report)\/(?:example|[0-9a-f]{32})|(?:delete|remove|open|profile)\/[0-9a-f]{32})$/;
 const types = {
   js: "text/javascript",
   css: "text/css",
   woff2: "font/woff2",
+  mp4: "video/mp4",
+  jpg: "image/jpeg",
   mp3: "audio/mpeg",
   webp: "image/webp",
   png: "image/png",
@@ -90,7 +92,7 @@ const app = createServer(async (req, res) => {
     const asset = files.get(path);
     if (asset && !post) {
       // Mobile media players request byte ranges for playback and resume.
-      if (asset.type === "audio/mpeg") {
+      if (asset.type === "audio/mpeg" || asset.type === "video/mp4") {
         res.setHeader("accept-ranges", "bytes");
         const range = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range || "");
         if (range && req.method === "GET") {

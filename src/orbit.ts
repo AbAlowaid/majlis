@@ -34,7 +34,7 @@ export function orbit(
   const zoom = (factor: number) =>
     (goal.scale = T.MathUtils.clamp(
       goal.scale * factor,
-      tour ? 0.72 : 0.78,
+      0.54,
       cam instanceof T.PerspectiveCamera ? 2.6 : 1.6,
     ));
   const turn = (n: number) => {
@@ -45,7 +45,7 @@ export function orbit(
     goal.pitch = T.MathUtils.clamp(
       goal.pitch + amount,
       options.focus ? -0.5 : 0.055,
-      tour ? 1.45 : 1.25,
+      1.45,
     );
   }
   function reset() {
@@ -108,7 +108,7 @@ export function orbit(
       cam.aspect > 1.1 &&
       !matchMedia("(max-aspect-ratio:11/10)").matches;
     const radius = world ? 15.8 + easeIn * 1.16 : 21,
-      cy = world ? (tour ? 0.58 : wide ? 1.38 : 1.93) : 0;
+      cy = world ? (tour ? 1.41 : wide ? 1.38 : 1.93) : 0;
     const elevation = world
       ? Math.max(0.055, pitch + easeIn * 0.064 - (wide ? 0.103 : 0.025))
       : pitch;

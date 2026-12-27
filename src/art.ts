@@ -26,6 +26,9 @@ export function texture(
   return a;
 }
 // The catalog has a fixed set of motifs. Reuse their painted surfaces between scenes.
+const mark = new Image();
+mark.src = C.logo;
+export const logoReady = mark.decode().catch(() => {});
 const prints: HTMLCanvasElement[] = [];
 const cards: HTMLCanvasElement[] = [];
 export function printBox(i: number) {
@@ -61,9 +64,21 @@ export function printBox(i: number) {
         c.restore();
       }
     c.fillStyle = C.boxes[i];
-    c.fillRect(120, 226, 272, 104);
-    c.strokeRect(120, 226, 272, 104);
-    label(c, C.brand, 256, 285, 36, 242);
+    c.fillRect(185, 159, 142, 181);
+    c.strokeRect(185, 159, 142, 181);
+    if (mark.naturalWidth)
+      c.drawImage(
+        texture(256, 256, (ctx) => {
+          ctx.drawImage(mark, 0, 0, 256, 256);
+          ctx.globalCompositeOperation = "source-in";
+          ctx.fillStyle = "#ffe19c";
+          ctx.fillRect(0, 0, 256, 256);
+        }),
+        182,
+        172,
+        148,
+        148,
+      );
   }));
 }
 export function label(

@@ -82,7 +82,17 @@ function schedule(day) {
 }
 test("server lock, sender attribution, moderation, owner rights and actual schedule change", async () => {
   await schedule("2099-02-08");
-  const { id, secret } = await request("create", look);
+  const family = [{ kind: 2, skin: 3, dress: 2, hair: 1, extra: 2 }];
+  const { id, secret } = await request("create", {
+    ...look,
+    family,
+    region: 3,
+  });
+  assert.deepEqual((await request("room/" + id)).family, family);
+  await request("profile/" + id, { family, region: 1 }, "", 403);
+  await request("profile/" + id, { family, region: 1 }, secret);
+  assert.equal((await request("room/" + id)).region, 1);
+  await request("profile/" + id, { family, region: 7 }, secret, 400);
   const { claim } = await request("send/" + id, gift);
   const next = await request("create", { ...look, claim });
   for (const auth of ["", secret, next.secret]) {

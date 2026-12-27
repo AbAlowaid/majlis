@@ -29,9 +29,9 @@ try {
   assert.equal(await p.locator("h1").innerText(), "مجلس جزل");
   if (await p.getByLabel("تشغيل الصوت").count())
     await p.getByLabel("تشغيل الصوت").click();
-  await p.locator(".tour-button").click();
+  assert.equal(await p.locator(".tour-button").count(), 0);
   await shot("tour");
-  await p.getByLabel("لف يمين").click();
+  await p.locator(".world canvas").press("ArrowRight");
   await shot("angle");
   await p.mouse.move(200, 270);
   await p.mouse.down();
@@ -41,7 +41,7 @@ try {
   await p.getByLabel("رجّع المنظر").click();
   await p.setViewportSize({ width: 1366, height: 768 });
   await shot("tour-desktop");
-  await p.getByText("رجوع", { exact: true }).click();
+
   await shot("jzl-desktop");
   console.log(
     await p.evaluate(() =>

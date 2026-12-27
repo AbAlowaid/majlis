@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { config as C, platinumAt, type Wrap } from "../config";
 import Television, { Broadcast } from "./Television";
 import type { StageData } from "./scene";
-import { positions, motif, bottleSvg } from "./art";
+import { logoReady, positions, motif, bottleSvg } from "./art";
 import { view, type Controls } from "./orbit";
 import {
   ArrowRight,
@@ -34,7 +34,9 @@ function FlatBox({ g }: { g: Wrap }) {
           />
         ))}
       </svg>
-      <strong>{C.brand}</strong>
+      <strong>
+        <img src={C.logo} alt={C.brand} />
+      </strong>
       <i style={{ background: C.silk[g.ribbon] }} />
       <b style={{ backgroundColor: C.boxes[g.city] }}>{C.cards[g.card]}</b>
       {!!g.extra && <small>{C.extras[g.extra]}</small>}
@@ -54,16 +56,12 @@ export default function Stage(props: StageData) {
       ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ??
         8) <= 2,
   );
-  const { focus, gifts, look, open, motion, tour } = props;
+  const { focus, gifts, look, open, motion } = props;
   const controls = useRef<Controls | null>(null),
-    pose = useRef(view()),
-    [inspected, inspect] = useState("");
-  useEffect(() => {
-    inspect("");
-  }, [tour]);
-  const selected = gifts.find((g) => g.id === inspected);
+    pose = useRef(view());
   const [flatAngle, setAngle] = useState(0),
     [flatScale, setScale] = useState(1);
+  const [moved, move] = useState(false);
   const flatDrag = useRef(0);
   function turn(amount: number) {
     if (flat) setAngle((a) => a + amount);
@@ -74,14 +72,15 @@ export default function Stage(props: StageData) {
     else controls.current?.zoom(amount);
   }
   function reset() {
+    move(false);
     setAngle(0);
     setScale(1);
-    inspect("");
+
     controls.current?.reset();
   }
   useEffect(() => {
     pose.current = view();
-    inspect("");
+
     setScale(1);
     setAngle(0);
   }, [!!props.creating, !!focus, props.revealId]);
@@ -115,6 +114,7 @@ export default function Stage(props: StageData) {
               props.creating,
               gifts.slice(0, 12).map((g) => [g.id, g.opened]),
               gifts.length,
+              props.period,
               look,
               open,
               motion,
@@ -126,16 +126,15 @@ export default function Stage(props: StageData) {
     lastScene.current = sig;
     let cancelled = false,
       dispose: (() => void) | undefined;
-    import("./scene")
-      .then(({ mount }) => {
+    Promise.all([import("./scene"), logoReady])
+      .then(([{ mount }]) => {
         if (ref.current && !cancelled)
           dispose = mount(
             ref.current,
             {
               ...props,
               interact: (id) => live.current.interact(id),
-              select: (id) =>
-                live.current.tour ? inspect(id) : select.current(id),
+              select: (id) => select.current(id),
             },
             () => setFlat(true),
             pose.current,
@@ -166,6 +165,11 @@ export default function Stage(props: StageData) {
       >
         {!flat ? (
           <canvas
+            onPointerMove={(e) => {
+              if (e.buttons && !props.watching) move(true);
+            }}
+            onWheel={() => move(true)}
+            onKeyDown={() => move(true)}
             tabIndex={0}
             ref={ref}
             aria-label={focus ? C.ui.preview : C.ui.table}
@@ -240,9 +244,7 @@ export default function Stage(props: StageData) {
                     "%",
                   width: 16 * s + "%",
                 }}
-                onClick={() =>
-                  tour ? inspect(gifts[j].id) : props.select(gifts[j].id)
-                }
+                onClick={() => props.select(gifts[j].id)}
               >
                 <FlatBox g={gifts[j]} />
               </button>
@@ -263,6 +265,9 @@ export default function Stage(props: StageData) {
                   ["radio", C.ui.radio],
                   ["tv", C.ui.tv],
                   ["coffee", C.ui.coffee],
+                  ["lantern", "فانوس رمضان"],
+                  ["cannon", "مدفع رمضان"],
+                  ["camel", "الناقة"],
                 ] as const
               ).map(([id, title]) => (
                 <button
@@ -314,14 +319,26 @@ export default function Stage(props: StageData) {
         !props.watching &&
         !props.paused &&
         !focus &&
-        !props.creating &&
-        !tour && (
+        !props.creating && (
           <button
             className="flat-tv round"
             onClick={() => props.interact("tv")}
             aria-label={C.ui.tv}
           >
             <Tv size={20} />
+          </button>
+        )}
+      {moved &&
+        !props.watching &&
+        !props.paused &&
+        !focus &&
+        !props.creating && (
+          <button
+            className="reset-angle round"
+            aria-label={C.ui.resetView}
+            onClick={reset}
+          >
+            <RotateCcw size={17} />
           </button>
         )}
       {props.powered && (
@@ -348,6 +365,7 @@ export default function Stage(props: StageData) {
       )}
       {props.watching && (
         <Television
+          quiet={props.quiet}
           powered={props.powered}
           channel={props.channel}
           clip={props.clip}
@@ -355,97 +373,34 @@ export default function Stage(props: StageData) {
           flat={flat}
         />
       )}
-      {tour && !props.watching && (
-        <div className="tour-hud">
-          <div className="tour-head">
-            <button className="kicker" onClick={props.leave}>
-              <ArrowRight size={18} />
-              {C.ui.exitTour}
-            </button>
-            <button className="kicker" onClick={() => props.interact("tv")}>
-              <Tv size={17} />
-              {C.ui.tv}
-            </button>
-            <button
-              className="round"
-              onClick={reset}
-              aria-label={C.ui.resetView}
+      {flat && !focus && gifts.length >= 8 && gifts.length < platinumAt && (
+        <svg
+          className="chandelier"
+          width={84}
+          viewBox="0 0 84 240"
+          preserveAspectRatio="none"
+          fill="none"
+          stroke="currentColor"
+        >
+          <path d="M42 0V180M42 131L12 174M42 131L72 174M6 173Q42 209 78 173M42 188V225" />
+          {[12, 27, 42, 57, 72].map((x, i) => (
+            <g
+              key={i}
+              transform={
+                "translate(" +
+                x +
+                " " +
+                (173 + Math.sin((i * Math.PI) / 4) * 12) +
+                ")"
+              }
             >
-              <RotateCcw size={18} />
-            </button>
-          </div>
-          <div className="tour-foot">
-            {selected ? (
-              <button
-                className="gift-caption"
-                onClick={() => select.current(selected.id)}
-              >
-                <Gift />
-                {C.ui.from} {selected.sender} · {C.ui.fromCity}{" "}
-                {C.cities[selected.city]}
-                <ChevronLeft size={16} />
-              </button>
-            ) : (
-              <>
-                <b>{C.ui.explore}</b>
-                {!flat && <small>{C.ui.tourTip}</small>}
-              </>
-            )}
-            <div className="camera-controls" dir="ltr">
-              <button
-                aria-label={C.ui.turnLeft}
-                onClick={() => turn(-Math.PI / 4)}
-              >
-                <ChevronLeft />
-              </button>
-              <button aria-label={C.ui.farther} onClick={() => zoom(1 / 1.23)}>
-                <ZoomOut />
-              </button>
-              <button aria-label={C.ui.closer} onClick={() => zoom(1.23)}>
-                <ZoomIn />
-              </button>
-              <button
-                aria-label={C.ui.turnRight}
-                onClick={() => turn(Math.PI / 4)}
-              >
-                <ChevronRight />
-              </button>
-            </div>
-          </div>
-        </div>
+              <path d="M0 0V-12M0 0V18L-4 22L0 27L4 22L0 18" fill="#ffe9b5" />
+              <ellipse cy={-16} rx={4} ry={8} fill="#fff4b2" />
+            </g>
+          ))}
+          <path d="M42 218L36 226L42 237L48 226Z" fill="#ffcf69" />
+        </svg>
       )}
-      {flat &&
-        !focus &&
-        !tour &&
-        gifts.length >= 8 &&
-        gifts.length < platinumAt && (
-          <svg
-            className="chandelier"
-            width={84}
-            viewBox="0 0 84 240"
-            preserveAspectRatio="none"
-            fill="none"
-            stroke="currentColor"
-          >
-            <path d="M42 0V180M42 131L12 174M42 131L72 174M6 173Q42 209 78 173M42 188V225" />
-            {[12, 27, 42, 57, 72].map((x, i) => (
-              <g
-                key={i}
-                transform={
-                  "translate(" +
-                  x +
-                  " " +
-                  (173 + Math.sin((i * Math.PI) / 4) * 12) +
-                  ")"
-                }
-              >
-                <path d="M0 0V-12M0 0V18L-4 22L0 27L4 22L0 18" fill="#ffe9b5" />
-                <ellipse cy={-16} rx={4} ry={8} fill="#fff4b2" />
-              </g>
-            ))}
-            <path d="M42 218L36 226L42 237L48 226Z" fill="#ffcf69" />
-          </svg>
-        )}
     </>
   );
 }

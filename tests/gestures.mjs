@@ -22,7 +22,7 @@ try {
     await page.evaluate(() =>
       performance
         .getEntriesByType("resource")
-        .some((t) => t.name.includes("/audio/")),
+        .some((t) => t.name.includes("/ali-jaber/")),
     ),
     false,
   );
@@ -35,7 +35,7 @@ try {
   assert.equal(await canvas.getAttribute("data-last-action"), "door");
   await page.waitForTimeout(800);
   await page.screenshot({ path: "qa/side-door.png" });
-  await page.locator(".tour-button").tap();
+
   await page.waitForSelector("canvas[data-engine]");
   await page.waitForTimeout(850);
   const touch = (type, d) =>
@@ -56,14 +56,9 @@ try {
   await page.screenshot({ path: "qa/pinch.png" });
   await page.getByLabel("رجّع المنظر").tap();
   await page.waitForTimeout(700);
-  await page.touchscreen.tap(195, 436);
-  await page.locator(".gift-caption").waitFor();
-  await page.screenshot({ path: "qa/selected.png" });
-  console.log("Tapped gift", await page.locator(".gift-caption").innerText());
-  await page.locator(".gift-caption").tap();
-  assert.equal(await page.locator(".row").count(), 6);
+  await page.touchscreen.tap(195, 347);
+  await page.locator(".panel").waitFor();
   await page.getByLabel("إغلاق").tap();
-  await page.getByText("رجوع", { exact: true }).tap();
   console.log("Gesture tests passed");
 } finally {
   await browser.close();

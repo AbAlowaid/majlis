@@ -38,7 +38,7 @@ try {
   );
   const panel = page.locator(".television");
   await panel.waitFor();
-  const watch = panel.locator(".tv-watch");
+
   await page.waitForTimeout(1600);
   const action = async (x, y, name) => {
     await page.touchscreen.tap(x, y);
@@ -47,17 +47,6 @@ try {
       name,
     );
   };
-  await action(317, 292, "tvNext");
-  assert.equal(
-    await panel.locator(".tv-program strong").innerText(),
-    C.television[1].name,
-  );
-  await action(317, 353, "tvPrev");
-  assert.equal(
-    await panel.locator(".tv-program strong").innerText(),
-    C.television[0].name,
-  );
-  assert.equal(await page.locator("iframe").count(), 0);
   assert.equal(C.television.length, 6);
   const ids = C.television.flatMap((s) => s.clips.map((c) => c.id));
   assert.equal(new Set(ids).size, ids.length);
@@ -68,7 +57,15 @@ try {
   const screen = page.locator(".tv-player iframe");
   const verifyClip = async (channel, clip) => {
     const id = C.television[channel].clips[clip].id;
-    await page.waitForSelector('iframe[src*="/embed/' + id + '"]');
+    await screen.waitFor();
+    const video = await (await screen.elementHandle()).contentFrame();
+    await video.waitForFunction(
+      (id) =>
+        document.querySelector("#movie_player")?.getVideoData?.().video_id ===
+        id,
+      id,
+      { timeout: 15000 },
+    );
     assert.equal(await screen.count(), 1);
     const url = new URL(await screen.getAttribute("src"));
     assert.equal(url.origin, "https://www.youtube-nocookie.com");
@@ -80,7 +77,7 @@ try {
     );
     assert.equal(page.context().pages().length, 1);
   };
-  await action(154, 354, "tvWatch");
+
   await verifyClip(0, 0);
   const first = await screen.elementHandle();
   const frame = await first.contentFrame();
@@ -131,25 +128,14 @@ try {
   await verifyClip(0, 0);
   await panel.getByLabel(C.ui.prevClip).tap();
   await verifyClip(0, 11);
-  await panel.getByText(C.ui.switchClip).tap();
+  await panel.getByLabel(C.ui.switchClip).tap();
   await verifyClip(0, 0);
   await panel.getByLabel(C.ui.tvStop).tap();
   await screen.waitFor({ state: "detached" });
-  await watch.waitFor();
-  await page.waitForTimeout(1100);
-  await page.mouse.move(256, 360);
-  await page.mouse.down();
-  await page.mouse.move(115, 362, { steps: 8 });
-  await page.mouse.up();
-  assert.equal(
-    await panel.locator(".tv-program strong").innerText(),
-    C.television[1].name,
-  );
-  await page.keyboard.press("Escape");
   await panel.waitFor({ state: "detached" });
   await page.goto(origin + "/?2d", { waitUntil: "networkidle" });
   await page.locator(".flat-tv").tap();
-  await panel.locator(".tv-static").tap();
+
   await verifyClip(0, 0);
   await panel.locator(".tv-back").tap();
   await page.locator(".flat-radio").tap();
