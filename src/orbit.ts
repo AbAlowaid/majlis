@@ -1,3 +1,4 @@
+import { portraitFor } from "./portrait";
 import * as T from "three";
 
 export type Controls = {
@@ -30,12 +31,19 @@ export function orbit(
   const arrivalEnd = reduce || !options.entrance ? 0 : performance.now() + 1100;
   const fingers = new Map<number, T.Vector2>();
   const ray = new T.Raycaster();
-  const goal = { ...pose };
+  const portrait = portraitFor(canvas);
+  const worldGoal = { ...pose };
+  let goal = worldGoal;
+  let active = pose;
   const zoom = (factor: number) =>
     (goal.scale = T.MathUtils.clamp(
       goal.scale * factor,
-      0.54,
-      cam instanceof T.PerspectiveCamera ? 2.6 : 1.6,
+      goal === worldGoal ? 0.54 : 0.76,
+      goal !== worldGoal
+        ? 1.85
+        : cam instanceof T.PerspectiveCamera
+          ? 2.6
+          : 1.6,
     ));
   const turn = (n: number) => {
     spin = 0;
@@ -44,12 +52,17 @@ export function orbit(
   function tilt(amount: number) {
     goal.pitch = T.MathUtils.clamp(
       goal.pitch + amount,
-      options.focus ? -0.5 : 0.055,
+      goal !== worldGoal ? -0.16 : options.focus ? -0.5 : 0.055,
       1.45,
     );
   }
   function reset() {
     spin = 0;
+    if (goal !== worldGoal) {
+      portrait.reset();
+      goal = portrait.goal;
+      return;
+    }
     goal.scale = 1;
     goal.pitch = 0.37;
     goal.yaw = Math.round(pose.yaw / (2 * Math.PI)) * 2 * Math.PI;
@@ -61,10 +74,7 @@ export function orbit(
       const wide =
         aspect > 1.1 && !matchMedia("(max-aspect-ratio:11/10)").matches;
       cam.fov = T.MathUtils.radToDeg(
-        2 *
-          Math.atan(
-            Math.max(wide ? 0.452 : 0.5, (tour ? 0.39 : 0.442) / aspect),
-          ),
+        2 * Math.atan(Math.max(wide ? 0.452 : 0.5, 0.442 / aspect)),
       );
       cam.clearViewOffset();
       if (wide && !tour)
@@ -79,7 +89,21 @@ export function orbit(
     }
     cam.updateProjectionMatrix();
   }
-  function frame(now: number, full = !!options.tour, tv = watching) {
+  function frame(
+    now: number,
+    full = !!options.tour,
+    tv = watching,
+    index?: number,
+    person?: T.Object3D,
+  ) {
+    const selected = index !== undefined && !!person;
+    if (selected !== (active !== pose) || portrait.selected !== index) spin = 0;
+    if (selected && portrait.progress === 0) {
+      portrait.view = { yaw: 0, pitch: 0.115, scale: 1 };
+      portrait.goal = { ...portrait.view };
+    }
+    active = selected ? portrait.view : pose;
+    goal = selected ? portrait.goal : worldGoal;
     watching = tv;
     if (tour !== full) {
       tour = full;
@@ -97,7 +121,7 @@ export function orbit(
     }
     const ease = reduce ? 1 : 1 - Math.exp(-dt / (fingers.size ? 22 : 92));
     for (const key of ["pitch", "yaw", "scale"] as const)
-      pose[key] += (goal[key] - pose[key]) * ease;
+      active[key] += (goal[key] - active[key]) * ease;
     const arrival = T.MathUtils.clamp((arrivalEnd - now) / 1100, 0, 1);
     const easeIn = arrival * arrival * (3 - 2 * arrival);
     const { pitch, scale } = pose,
@@ -145,6 +169,8 @@ export function orbit(
     }
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
+    if (world)
+      portrait.frame(cam, canvas, pose, now, full, index, person, reduce);
   }
   const tvProgress = () => closeup * closeup * (3 - 2 * closeup);
   const gap = () => {
@@ -219,6 +245,7 @@ export function orbit(
       cam,
     );
     return ray.intersectObjects(hit, false).find(({ object }) => {
+      if (tour && !object.userData.id?.startsWith("family")) return false;
       if (watching && !object.userData.id?.startsWith("tv")) return false;
       for (let p: T.Object3D | null = object; p; p = p.parent)
         if (!p.visible) return false;
@@ -257,7 +284,14 @@ export function orbit(
     }
   };
   return {
+    moving: () =>
+      fingers.size > 0 ||
+      Math.abs(active.yaw - goal.yaw) +
+        Math.abs(active.pitch - goal.pitch) +
+        Math.abs(active.scale - goal.scale) >
+        0.001,
     tvProgress,
+    portrait,
     controls: { reset, turn, zoom, activate: onTap },
     fit,
     frame,

@@ -21,6 +21,8 @@ await build({
   loader: {
     ".wasm": "binary",
     ".ttf": "binary",
+    ".jpg": "binary",
+    ".png": "binary",
     ".html": "text",
     ".crt": "text",
   },

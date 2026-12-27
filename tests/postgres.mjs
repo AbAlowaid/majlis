@@ -46,7 +46,12 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
     platform: "node",
     target: "node22",
     format: "cjs",
-    loader: { ".wasm": "binary", ".ttf": "binary" },
+    loader: {
+      ".wasm": "binary",
+      ".ttf": "binary",
+      ".jpg": "binary",
+      ".png": "binary",
+    },
     write: false,
   });
   const mod = { exports: {} };
@@ -166,7 +171,18 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
     new Request("https://majlis.example/m/" + id),
     env,
   );
-  assert.match(await share.text(), /مجلس محمد/);
+  const markup = await share.text();
+  assert.match(markup, /مجلس محمد/);
+  const path = "/og/" + id + ".jpg";
+  assert.ok(markup.includes(path));
+  const card = await worker.fetch(
+    new Request("https://majlis.example" + path),
+    env,
+  );
+  assert.equal(card.headers.get("content-type"), "image/jpeg");
+  const bytes = new Uint8Array(await card.arrayBuffer());
+  assert.ok(bytes.length < 300 * 1024);
+  assert.deepEqual([...bytes.slice(0, 2)], [255, 216]);
   const image = await worker.fetch(
     new Request("https://majlis.example/og/" + id + ".png"),
     env,

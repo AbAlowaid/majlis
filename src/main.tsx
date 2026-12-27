@@ -286,7 +286,7 @@ function Perfume({
     />
   );
   return (
-    <div className="perf">
+    <div className="perf" key={i}>
       {picker ? (
         <a
           className="product-photo"
@@ -461,6 +461,28 @@ function App() {
     else if (s === C.ui.sent) sound("glass");
     document.querySelector(".panel")?.scrollTo(0, 0);
   }
+  function dismiss() {
+    const panel = document.querySelector<HTMLElement>(".work>.panel");
+    if (
+      !panel ||
+      !panel.animate ||
+      matchMedia("(prefers-reduced-motion:reduce)").matches
+    ) {
+      go();
+      return;
+    }
+    if (panel.inert) return;
+    panel.inert = true;
+    panel.animate(
+      [
+        { opacity: 1, translate: "0 0" },
+        { opacity: 0, translate: "0 12px" },
+      ],
+      { duration: 135, easing: "ease-in", fill: "forwards" },
+    ).onfinish = () => {
+      if (panel.isConnected) go();
+    };
+  }
   async function refresh() {
     const count = ++last.current;
     try {
@@ -526,7 +548,7 @@ function App() {
   useEffect(() => {
     function esc(e: KeyboardEvent) {
       if (e.key === "Escape" && !busy && !tv) {
-        go();
+        dismiss();
       }
     }
     window.addEventListener("keydown", esc);
@@ -640,6 +662,7 @@ function App() {
     go("أهل المجلس");
   }
   function create() {
+    zoomMember(true);
     pickMember(0);
     nameRoom(sender || r.account?.participant?.name || "");
     go(C.ui.create);
@@ -1102,7 +1125,7 @@ function App() {
                 className="round"
                 aria-label={C.ui.close}
                 disabled={busy}
-                onClick={() => go()}
+                onClick={dismiss}
               >
                 <X />
               </button>
@@ -1178,7 +1201,11 @@ function App() {
                                 e.currentTarget.scrollIntoView({
                                   inline: "center",
                                   block: "nearest",
-                                  behavior: "smooth",
+                                  behavior: matchMedia(
+                                    "(prefers-reduced-motion: reduce)",
+                                  ).matches
+                                    ? "instant"
+                                    : "smooth",
                                 });
                               }}
                             >
@@ -1839,3 +1866,4 @@ import "./tour.css";
 import "./heritage.css";
 
 import "./village.css";
+import "./motion.css";

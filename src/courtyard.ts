@@ -645,10 +645,11 @@ export function courtyard(
   function sofa(x: number, z: number, a: number, n: number) {
     const o = group(root, x, 0, z);
     o.rotation.y = a;
+    const backrest = group(o);
     for (let j = 0; j < n; j++) {
       const dx = (j - (n - 1) * 0.5) * 2.87;
       put(o, "soft", "#971c24", dx, 0.37, 0, 2.91, 0.6, 2.76);
-      put(o, "soft", woven, dx, 1.287, -1.15, 2.84, 1.931, 0.573, -0.14);
+      put(backrest, "soft", woven, dx, 1.287, -1.15, 2.84, 1.931, 0.573, -0.14);
       box(o, woven, dx, 0.323, 1.38, 2.868, 0.41, 0.047);
       for (const y of [0.161, 0.542])
         box(o, honey, dx, y, 1.418, 2.86, 0.026, 0.033);
@@ -684,8 +685,9 @@ export function courtyard(
       }
     }
     shadow(o, 0, 0.22, n * 3.9, 5.4, 0.077);
+    return backrest;
   }
-  sofa(0, -4.74, 0, 5);
+  const familyBack = sofa(0, -4.74, 0, 5);
   for (const s of [-1, 1]) sofa(8.5 * s, 0.55, (-pi / 2) * s, 3);
   sofa(0, 9.7, pi, 4);
   shadow(root, 0, 1.1, 11.7, 8.86, 0.086);
@@ -962,6 +964,7 @@ export function courtyard(
       portrait = false,
     ) {
       // Cut away the foreground coffee service as the camera passes it.
+      familyBack.visible = !portrait || camera.position.z > -5.55;
       dates.visible = !portrait;
       consoleTable.visible = !portrait;
       tray.visible = !portrait && progress < 0.69;

@@ -218,10 +218,12 @@ async function route(req: Request, env: Env) {
     return Response.redirect(dest.toString(), 302);
   }
   if (path.startsWith("/og/")) {
-    if (!local && path === "/og/home.png") return og(C.brand);
-    const r = await roomById(path.slice(4).replace(/\.png$/, ""));
+    const jpeg = path.endsWith(".jpg");
+    if (path === "/og/home.jpg" || path === "/og/home.png")
+      return og(C.brand, jpeg);
+    const r = await roomById(path.slice(4).replace(/\.(png|jpg)$/, ""));
     requireOk(r, C.ui.missing, 404);
-    return og(r.name);
+    return og(r.name, jpeg);
   }
   const googleReturn = path === "/api/google" && req.method === "GET";
   if (googleReturn || !path.startsWith("/api/")) {
@@ -243,12 +245,12 @@ async function route(req: Request, env: Env) {
         : C.title,
     );
     const image = r
-      ? new URL("/og/" + r.id + ".png", C.domain || u.origin)
-      : new URL(local ? "/majlis-3d.webp" : "/og/home.png", u);
+      ? new URL("/og/" + r.id + ".jpg", C.domain || u.origin)
+      : new URL("/og/home.jpg", u);
     html = html.replace(
       /<title>.*?<\/title>/,
       () =>
-        `<title>${title}</title><meta property="og:title" content="${title}"><meta property="og:description" content="${escape(C.copy.invite)}"><meta property="og:image" content="${escape(image.href)}"><meta property="og:url" content="${escape(new URL(path, C.domain || u.origin).href)}"><meta property="og:locale" content="ar_SA"><meta property="og:type" content="website">`,
+        `<title>${title}</title><meta property="og:title" content="${title}"><meta property="og:description" content="${escape(C.copy.invite)}"><meta property="og:image" content="${escape(image.href)}"><meta property="og:url" content="${escape(new URL(path, C.domain || u.origin).href)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:alt" content="${title}"><meta property="og:type" content="website"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${escape(image.href)}"><meta name="twitter:title" content="${title}"><meta property="og:locale" content="ar_SA">`,
     );
     return new Response(html, {
       status: path.startsWith("/m/") && !r ? 404 : 200,

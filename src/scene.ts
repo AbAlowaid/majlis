@@ -13,9 +13,10 @@ import {
 } from "../config";
 import { printBox, texture, label, tag, positions } from "./art";
 
-const portraits = new WeakMap<
+// A new fabric, bottle or ribbon rebuilds its meshes, not the animation clocks.
+const clocks = new WeakMap<
   HTMLCanvasElement,
-  { eye: T.Vector3; center: T.Vector3; k: number }
+  { world: number; pack: number; lid: number; last: number }
 >();
 export type StageData = {
   period?: number;
@@ -774,13 +775,20 @@ export function mount(
     fail();
     return;
   }
-  const portrait = portraits.get(canvas) ?? {
-    eye: new T.Vector3(),
-    center: new T.Vector3(),
-    k: 0,
-  };
-  portraits.set(canvas, portrait);
   const world = !data.focus;
+  const stamp = performance.now();
+  const clock = clocks.get(canvas) ?? {
+    world: stamp,
+    pack: 0,
+    lid: 1,
+    last: stamp,
+  };
+  clocks.set(canvas, clock);
+  if (world) clock.pack = 0;
+  else if (!clock.pack) {
+    clock.pack = stamp;
+    clock.lid = data.motion === "wrapped" ? 0 : 1;
+  }
   const entrance = world && !canvas.dataset.visited;
   if (world) canvas.dataset.visited = "1";
   const scene = new T.Scene(),
@@ -904,7 +912,7 @@ export function mount(
           id,
         )
       ) {
-        yard.activate(id, (performance.now() - t0) / 1000);
+        yard.activate(id, (performance.now() - clock.world) / 1000);
         activeUntil = performance.now() + 2200;
         if (id === "cannon") sound("cannon");
         if (id === "door") sound("gift");
@@ -937,7 +945,7 @@ export function mount(
     )
       renderer.setSize(w, h, false);
     const span = data.focus
-      ? Math.max(data.motion === "wrapped" ? 3.2 : 4.55, (3.65 * h) / w)
+      ? Math.max(4.55, (3.65 * h) / w)
       : Math.max((10.3 * h) / w, 5.2);
     if (cam instanceof T.OrthographicCamera) {
       cam.top = span / 2;
@@ -946,12 +954,15 @@ export function mount(
       cam.right = -cam.left;
     }
     interaction.fit();
-    interaction.frame(performance.now(), !!live.current.creating);
+
     prev = -1000;
   }
   const resize = new ResizeObserver(size);
   resize.observe(canvas);
   size();
+  const people = Array.from({ length: 6 }, (_, i) =>
+    scene.getObjectByName("relative" + i),
+  );
   let activeUntil = t0 + 1250;
   const wake = (event: Event) => {
     if (event.type === "pointermove" && !(event as PointerEvent).buttons)
@@ -972,7 +983,12 @@ export function mount(
   function animate(now: number) {
     raf = requestAnimationFrame(animate);
     if (paused.current || document.hidden) return;
-    const active = now < activeUntil || now - smoking < 3500;
+    const active =
+      now < activeUntil ||
+      now - smoking < 3500 ||
+      interaction.moving() ||
+      interaction.portrait.moving ||
+      interaction.portrait.selected !== live.current.member;
     const interval = active
       ? 15
       : reduced
@@ -982,51 +998,56 @@ export function mount(
           : 80;
     if (now - prev < interval) return;
     prev = now;
-    interaction.frame(now, !!live.current.creating, live.current.watching);
     const index = live.current.member;
-    if (world) table.visible = index === undefined;
-    if (world && cam instanceof T.PerspectiveCamera && index !== undefined) {
-      const person = scene.getObjectByName("relative" + index);
-      if (person) {
-        const center = person.getWorldPosition(new T.Vector3());
-        const scale = person.scale.x;
-        center.y += scale * 1.92;
-        const eye = center
-          .clone()
-          .add(new T.Vector3(-center.x * 0.32, scale * 0.63, scale * 5.84));
-        const f = reduced || portrait.k === 0 ? 1 : 0.28;
-        portrait.center.lerp(center, f);
-        portrait.eye.lerp(eye, f);
-        portrait.k = reduced ? 1 : Math.min(1, portrait.k + 0.095);
-        const k = portrait.k ** 2 * (3 - 2 * portrait.k);
-        cam.clearViewOffset();
-        cam.position.lerp(portrait.eye, k);
-        cam.lookAt(new T.Vector3(0, 1.41, 0).lerp(portrait.center, k));
-        cam.zoom = 1;
-        cam.updateProjectionMatrix();
-        cam.updateMatrixWorld();
-      }
-    } else portrait.k = 0;
+    interaction.frame(
+      now,
+      !!live.current.creating,
+      live.current.watching,
+      index,
+      index !== undefined ? people[index] : undefined,
+    );
+    const closeup = interaction.portrait.progress;
+    if (world) {
+      table.visible = closeup < 0.55;
+      if (table.visible)
+        table.position.y = -0.595 - 4 * Math.min(1, closeup / 0.55) ** 2;
+    }
     const t = (now - t0) * 0.001,
-      phase = reduced ? 0 : t;
+      phase = reduced ? 0 : (now - (world ? clock.world : clock.pack)) / 1000;
     if (lid && flask) {
       const close = data.motion === "close",
         reveal = data.motion === "reveal",
         wrapped = data.motion === "wrapped";
-      const k = wrapped
-        ? 0
-        : reduced
-          ? close
-            ? 0
-            : 1
-          : close
-            ? Math.max(0, 1 - t * 2.3)
-            : reveal
-              ? Math.min(1, t * 1.2)
-              : 1;
+      const target = wrapped ? 0 : 1;
+      const dt = Math.min(70, Math.max(0, now - clock.last));
+      clock.last = now;
+      clock.lid = reduced
+        ? target
+        : T.MathUtils.clamp(clock.lid + ((wrapped ? -1 : 1) * dt) / 380, 0, 1);
+      const k = close
+        ? reduced
+          ? 0
+          : Math.max(0, 1 - t * 2.3)
+        : reveal
+          ? reduced
+            ? 1
+            : Math.min(1, t * 1.2)
+          : clock.lid;
+      const layout =
+        close || reveal ? 1 : T.MathUtils.smoothstep(clock.lid, 0, 1);
+      if (cam instanceof T.OrthographicCamera) {
+        const h = canvas.clientHeight,
+          w = canvas.clientWidth;
+        const span = Math.max(3.2 + layout * 1.35, (3.65 * h) / w);
+        cam.top = span / 2;
+        cam.bottom = -span / 2;
+        cam.right = (span * w) / h / 2;
+        cam.left = -cam.right;
+        cam.updateProjectionMatrix();
+      }
       const f = T.MathUtils.smoothstep(k, 0, 0.78);
       const rise = T.MathUtils.smoothstep(k, 0.32, 1);
-      table.position.y = wrapped ? -0.86 : -1.55;
+      table.position.y = -0.86 - 0.69 * layout;
       flask.visible = rise > 0.001;
       flask.scale.setScalar(0.05 + rise * 0.95);
       table.rotation.y = Math.sin(phase * 0.82) * 0.24 - 0.16;
@@ -1043,7 +1064,7 @@ export function mount(
     } else {
       if (arrival)
         arrival.position.y =
-          0.02 + Math.pow(1 - Math.min(t * 1.75, 1), 2) * 2.8;
+          0.02 + (reduced ? 0 : Math.pow(1 - Math.min(t * 1.75, 1), 2) * 2.8);
       water.forEach((drop, i) => {
         const t = (phase * 1.32 + i * 0.117) % 1,
           a = i * 2.399;
@@ -1055,7 +1076,7 @@ export function mount(
       });
       if (!world) table.position.y = -0.35;
       yard?.frame(
-        t,
+        (now - clock.world) / 1000,
         cam,
         reduced,
         live.current.station,
@@ -1066,8 +1087,27 @@ export function mount(
         display.current,
         canvas.clientWidth,
         canvas.clientHeight,
-        index !== undefined,
+        closeup > 0.45,
       );
+      // Cut away only people between the camera and the selected seat.
+      const selected = index === undefined ? undefined : people[index];
+      const dx = selected ? cam.position.x - selected.position.x : 0;
+      const dz = selected ? cam.position.z - selected.position.z : 0;
+      const length = Math.hypot(dx, dz) || 1;
+      for (const person of people) {
+        if (!person) continue;
+        person.visible = true;
+        if (!selected || selected === person || closeup < 0.7) continue;
+        const x = person.position.x - selected.position.x,
+          z = person.position.z - selected.position.z;
+        const along = (dx * x + dz * z) / length;
+        if (
+          along > 0.3 &&
+          along < length + 1.2 &&
+          Math.abs(x * dz - z * dx) / length < 1.85 * person.scale.x
+        )
+          person.visible = false;
+      }
       if (glow) {
         const pulse =
           (bright ? 1.78 : 1) + (reduced ? 0 : 0.05 * Math.sin(phase * 4.8));

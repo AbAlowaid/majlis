@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { config as C, platinumAt, type Wrap } from "../config";
+import { familyDefaults, config as C, platinumAt, type Wrap } from "../config";
 import Television, { Broadcast } from "./Television";
 import type { StageData } from "./scene";
 import { logoReady, positions, motif, bottleSvg } from "./art";
@@ -83,7 +83,7 @@ export default function Stage(props: StageData) {
 
     setScale(1);
     setAngle(0);
-  }, [!!props.creating, !!focus, props.revealId]);
+  }, [!!focus, props.revealId]);
   const engine = useRef<import("three").WebGLRenderer | null>(null);
   const paused = useRef(props.paused);
   paused.current = props.paused;
@@ -111,12 +111,16 @@ export default function Stage(props: StageData) {
               motion,
             ]
           : [
-              props.creating,
+              look.avatar !== 4 && props.creating,
               gifts.slice(0, 12).map((g) => [g.id, g.opened]),
               gifts.length,
               props.qualified,
               props.period,
-              look,
+              look.avatar,
+              look.hair,
+              look.outfit,
+              look.region ?? 0,
+              look.family ?? familyDefaults,
               open,
               motion,
             ],
@@ -157,7 +161,7 @@ export default function Stage(props: StageData) {
       <div
         className={
           "stage " +
-          (flat ? "flat " : !focus && !props.creating ? "world " : "") +
+          (flat ? "flat " : !focus ? "world " : "") +
           (flat && (props.qualified ?? gifts.length) >= platinumAt
             ? "platinum-family "
             : "") +
@@ -332,6 +336,30 @@ export default function Stage(props: StageData) {
             <Tv size={20} />
           </button>
         )}
+      {!flat && props.member !== undefined && (
+        <div
+          className="orbit-controls"
+          dir="ltr"
+          role="group"
+          aria-label="زاوية الشخصية"
+        >
+          <button aria-label="لف لليسار" onClick={() => turn(-Math.PI / 2)}>
+            <ChevronLeft size={19} />
+          </button>
+          <button aria-label="بعّد" onClick={() => zoom(1 / 1.18)}>
+            <ZoomOut size={17} />
+          </button>
+          <button aria-label="رجّع زاوية الشخصية" onClick={reset}>
+            <RotateCcw size={17} />
+          </button>
+          <button aria-label="قرّب" onClick={() => zoom(1.18)}>
+            <ZoomIn size={17} />
+          </button>
+          <button aria-label="لف لليمين" onClick={() => turn(Math.PI / 2)}>
+            <ChevronRight size={19} />
+          </button>
+        </div>
+      )}
       {moved &&
         !props.watching &&
         !props.paused &&

@@ -136,7 +136,7 @@ export function Editor({
           </button>
         )}
       </div>
-      <div className="family-fields">
+      <div className="family-fields" key={i}>
         {field("الشخصية", "kind", C.avatars.slice(0, 4))}
         {field("اللبس", "dress", [
           "زي المنطقة",

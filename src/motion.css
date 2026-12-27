@@ -1,0 +1,179 @@
+/* Preserve one projection surface while the editor slides into place. */
+main.inside:has(.creating) .stage.world {
+  inset: 0;
+  width: 100%;
+  height: var(--land);
+  max-height: none;
+  transform: none;
+  aspect-ratio: auto;
+  mask: none;
+}
+main:not(.inside, .touring) .stage.world:not(.flat) {
+  animation: none;
+}
+.orbit-controls,
+.portrait-switch {
+  position: absolute;
+  z-index: 8;
+  top: max(12px, env(safe-area-inset-top));
+  background: var(--paper);
+  border-radius: 26px;
+  box-shadow: 0 3px 14px #35190921;
+  border: 1px solid #ddc6a3;
+  color: var(--teal);
+}
+.orbit-controls {
+  left: calc(50% + 14px);
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 1px;
+}
+.orbit-controls button {
+  display: grid;
+  place-items: center;
+  color: inherit;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+.portrait-switch {
+  min-height: 44px;
+  right: 14px;
+  font-size: 13px;
+}
+@media (max-aspect-ratio: 11/10) {
+  .orbit-controls {
+    left: 10px;
+  }
+  .orbit-controls button {
+    width: clamp(37px, 10.7vw, 44px);
+    height: 40px;
+  }
+  .portrait-switch {
+    right: 10px;
+    padding: 6px 10px;
+    min-height: 44px;
+  }
+}
+@media (max-width: 340px) {
+  .portrait-switch {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+  .orbit-controls button {
+    width: 35px;
+  }
+}
+@media (hover: hover) {
+  .orbit-controls button:hover {
+    background: var(--soft);
+  }
+}
+main button,
+main a,
+main select,
+main input,
+main textarea {
+  transition:
+    background-color 0.18s,
+    color 0.18s,
+    border-color 0.18s,
+    box-shadow 0.18s,
+    transform 0.22s var(--ease),
+    scale 0.16s var(--ease);
+}
+main :is(button, a):active:not(:disabled) {
+  scale: 0.965;
+}
+main .paneltitle h2,
+main .hero h1 {
+  text-wrap: balance;
+}
+main .progress i {
+  transition: width 0.5s var(--ease);
+}
+main .family-fields select:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    translate: 0 18px;
+    scale: 0.989;
+  }
+  to {
+    opacity: 1;
+    translate: 0;
+    scale: 1;
+  }
+}
+@keyframes detail-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+  to {
+    opacity: 1;
+    translate: 0;
+  }
+}
+@keyframes option-in {
+  from {
+    opacity: 0;
+    translate: 8px 0;
+  }
+  to {
+    opacity: 1;
+    translate: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  main .work > .panel {
+    animation: sheet-in 0.28s var(--ease) both;
+  }
+  main .creating > .panel {
+    animation: sheet-in 0.36s var(--ease) both;
+  }
+  main .family-fields,
+  main .options .perf,
+  .orbit-controls,
+  .portrait-switch,
+  .reset-angle,
+  .contact-card,
+  .work .panel details[open] > :not(summary) {
+    animation: detail-in 0.23s var(--ease) both;
+  }
+  main .options,
+  main .catalog-filter + .shelf {
+    animation: option-in 0.22s var(--ease) both;
+  }
+  main .invitation .controls,
+  main header nav {
+    animation: detail-in 0.3s var(--ease) both;
+  }
+  main .panel :is(.line.level, .row, .messages button) {
+    animation: detail-in 0.21s var(--ease) both;
+  }
+  main .panel :is(.level, .row, .messages button):nth-child(2) {
+    animation-delay: 35ms;
+  }
+  main .panel :is(.level, .row, .messages button):nth-child(3) {
+    animation-delay: 65ms;
+  }
+  main .panel :is(.level, .row, .messages button):nth-child(n + 4) {
+    animation-delay: 90ms;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  main *,
+  main *::before,
+  main *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
