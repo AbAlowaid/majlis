@@ -470,3 +470,10 @@ main.inside .scenery {
   gap: 6px;
   min-height: 37px;
 }
+
+.work.creating .panel:has([name="cf-turnstile-response"]) > .gold:disabled {
+  position: static;
+}
+.work.creating .panel:has([role="alert"]) > .gold:disabled {
+  position: static;
+}

@@ -341,6 +341,7 @@ function App() {
   const { period, selector } = usePeriod();
   const [custom, setCustom] = useState<Look | null>(null);
   const [tv, showTV] = useState(false);
+  const resumePage = useRef("");
   const [category, setCategory] = useState(0);
   const [portrait, zoomMember] = useState(true);
   const [member, pickMember] = useState(0);
@@ -428,6 +429,8 @@ function App() {
     televisionClick();
   }
   function go(s = "") {
+    if (s === "تأكيد المشاركة") resumePage.current = page;
+    if (!s && page === "تأكيد المشاركة") s = resumePage.current;
     if (s) {
       say("");
       radio.pause();
@@ -746,11 +749,13 @@ function App() {
   const verified = (!r.sitekey || !!challenge) && !needsProfile;
   const identity =
     r.account && needsProfile ? (
-      <AccountForm account={r.account} done={refresh} />
+      <Button cls="gold" click={() => go("تأكيد المشاركة")}>
+        {r.account.signed ? "أكمل بياناتك" : "متابعة بحساب Google"}
+        <ChevronLeft size={18} />
+      </Button>
     ) : (
       challengeEl
     );
-
   function toggleAudio() {
     if (!quiet || radio.active) {
       resumeRadio.current = radio.active;
@@ -1255,25 +1260,27 @@ function App() {
                 </p>
                 <small>{copy.notice}</small>
                 {identity}
-                <Button
-                  cls="gold"
-                  disabled={
-                    !verified ||
-                    !!r.account?.sent ||
-                    (!!r.account && r.owner) ||
-                    !message.trim() ||
-                    !sender.trim() ||
-                    busy
-                  }
-                  click={send}
-                >
-                  <Present />
-                  {r.account?.sent
-                    ? "سبق وأهديت هذا المجلس"
-                    : r.account && r.owner
-                      ? "هذا مجلسك"
-                      : " " + C.ui.send}
-                </Button>
+                {!needsProfile && (
+                  <Button
+                    cls="gold"
+                    disabled={
+                      !verified ||
+                      !!r.account?.sent ||
+                      (!!r.account && r.owner) ||
+                      !message.trim() ||
+                      !sender.trim() ||
+                      busy
+                    }
+                    click={send}
+                  >
+                    <Present />
+                    {r.account?.sent
+                      ? "سبق وأهديت هذا المجلس"
+                      : r.account && r.owner
+                        ? "هذا مجلسك"
+                        : " " + C.ui.send}
+                  </Button>
+                )}
               </>
             )}
             {page === C.ui.sent && (
@@ -1388,14 +1395,16 @@ function App() {
                   )}
                 </details>
                 {identity}
-                <Button
-                  cls="gold"
-                  disabled={!name.trim() || !verified || busy}
-                  click={make}
-                >
-                  <LinkIcon />
-                  {" " + C.ui.getLink}
-                </Button>
+                {!needsProfile && (
+                  <Button
+                    cls="gold"
+                    disabled={!name.trim() || !verified || busy}
+                    click={make}
+                  >
+                    <LinkIcon />
+                    {" " + C.ui.getLink}
+                  </Button>
+                )}
               </>
             )}
             {page === C.ui.sharing && (
@@ -1687,6 +1696,32 @@ function App() {
                 {r.demo && <small>{C.ui.demoHelp}</small>}
                 <Button cls="gold" click={create}>
                   {copy.create}
+                </Button>
+              </>
+            )}
+            {page === "تأكيد المشاركة" && r.account && (
+              <>
+                {r.account.participant ? (
+                  <Button cls="gold" click={() => go(resumePage.current)}>
+                    متابعة
+                  </Button>
+                ) : (
+                  <AccountForm
+                    account={r.account}
+                    done={async () => {
+                      await refresh();
+                      if (latest.current?.account?.participant) {
+                        if (!sender)
+                          sign(latest.current.account.participant.name);
+                        if (!name)
+                          nameRoom(latest.current.account.participant.name);
+                        go(resumePage.current);
+                      }
+                    }}
+                  />
+                )}
+                <Button cls="line" click={() => go(resumePage.current)}>
+                  رجوع
                 </Button>
               </>
             )}
