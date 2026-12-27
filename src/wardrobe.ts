@@ -273,14 +273,16 @@ export function outfit(m: Member, roomRegion: number): Outfit {
   const base = cuts[region][m.kind];
   const man = m.kind === 0,
     woman = m.kind === 1;
-  let head = m.head || base.head,
+  // A choice left over from another character falls back to the region.
+  const pick = m.head && m.head < C.heads[m.kind].length ? m.head : 0;
+  let head = pick || base.head,
     cover = C.covers[m.cover ?? 0] || base.cover;
-  if (m.head && !m.cover) {
+  if (pick && !m.cover) {
     // A head cover borrowed from another region brings its own colour.
-    const usual = cuts.find((r) => r[m.kind].head === m.head)?.[m.kind];
+    const usual = cuts.find((r) => r[m.kind].head === pick)?.[m.kind];
     if (usual) cover = usual.cover;
-    if (man && m.head === 2) cover = "#fffaf0";
-    if (m.kind === 2 && m.head === 4) cover = "#e9b949";
+    if (man && pick === 2) cover = "#fffaf0";
+    if (m.kind === 2 && pick === 4) cover = "#e9b949";
   }
   if (m.head === undefined && m.hair) {
     if (man) {
@@ -288,7 +290,10 @@ export function outfit(m: Member, roomRegion: number): Outfit {
       cover = m.hair === 1 ? "#fffaf0" : "#8a4931";
     } else if (woman) cover = ["", "#cfab87", "#8a3042"][m.hair];
     else if (m.kind === 2 && m.hair === 2) head = 2;
-    else if (m.kind === 3 && m.hair === 2) head = 4;
+    else if (m.kind === 3 && m.hair === 2) {
+      head = 4;
+      cover = base.trim;
+    }
   }
   const worn = m.wear || base.wear;
   const tone =
@@ -314,10 +319,11 @@ export function outfit(m: Member, roomRegion: number): Outfit {
     jewel: m.jewel || (m.jewel === undefined && m.extra === 3 ? 4 : base.jewel),
     hair: tone,
     iris: C.irises[m.eyes ?? 0],
-    cut: m.cut ?? 0,
+    cut: m.cut && m.cut < C.cuts[m.kind].length ? m.cut : 0,
     beard: m.beard ?? 0,
     face: m.face ?? Number(m.extra === 1),
-    hold: m.hold ?? (m.extra === 2 ? 2 : 0),
+    // Children keep their hands free unless something was chosen for them.
+    hold: m.hold ?? (m.extra === 2 ? 2 : m.kind > 1 ? 1 : 0),
     scale: [1, 0.88, 1.1][m.size ?? 0],
   };
 }
