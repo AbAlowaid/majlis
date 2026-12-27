@@ -211,7 +211,7 @@ test("production mode rejects demo unlock and fails closed without Turnstile", a
 });
 test("every perfume redirects to its own product and source", async () => {
   for (const [i, item] of config.perfumes.entries())
-    for (const point of ["sent", "open", "catalog"]) {
+    for (const point of ["sent", "open", "catalog", "picker"]) {
       const res = await fetch(origin + "/go/" + i + "/" + point, {
         redirect: "manual",
       });

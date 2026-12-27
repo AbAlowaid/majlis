@@ -8,6 +8,7 @@ export function village(
   time: number,
   leaf: T.BufferGeometry,
   green: T.Material,
+  facade: T.Group,
 ) {
   const { box, put, rod, ball, shadow, target } = b,
     night = time === 3;
@@ -109,7 +110,7 @@ export function village(
     shadow(body, 0, 0, 4, 2);
     target(body, "camel", 0, 2.35, 0, 3.4, 3, 1.4);
   }
-  const crescent = group(root, -3.39, 0, 5.2),
+  const crescent = group(root, 0.19, 0, 5.8),
     gold = new T.MeshBasicMaterial({ color: "#ffcb55" });
   put(crescent, "metal", honey, 0, 0.15, 0, 0.77, 0.26, 0.77);
   rod(crescent, honey, [0, 0.2, 0], [0, 0.7, 0], 0.077);
@@ -138,8 +139,13 @@ export function village(
   for (const y of [-0.48, -1.18])
     put(lamp, "metal", honey, 0, y, 0, 0.34, 0.1, 0.34);
   target(crescent, "lantern", 0, 1.21, 0, 1.93, 2.5, 1);
-  const gun = group(root, 3.33, 0, 5.45);
-  gun.rotation.y = -0.33;
+  const gun = group(facade, 4.62, 9.51, -12.97);
+  gun.scale.setScalar(1.58);
+  box(facade, ivory, 4.62, 9.1, -13, 4.6, 0.86, 2.25);
+  box(facade, wood, 4.62, 9.5, -13, 4.72, 0.14, 2.31);
+  box(gun, wood, -0.33, 0.5, 0, 1.9, 0.28, 0.8);
+  rod(gun, wood, [-1.57, 0.09, 0], [0, 0.68, 0], 0.16);
+  gun.rotation.y = -0.49;
   for (const z of [-0.47, 0.47]) {
     put(gun, "ring", wood, 0, 0.55, z, 0.54, 0.54, 0.81);
     for (let i = 0; i < 8; i++)
@@ -168,7 +174,7 @@ export function village(
       0.413 - y * 0.048,
     );
   put(barrel, "rod", "#161821", 0, 1.3, 0, 0.257, 0.06, 0.257);
-  target(gun, "cannon", 0.1, 0.84, 0, 2.5, 1.66, 1.4);
+  target(gun, "cannon", 0.1, 0.84, 0, 3.08, 2.22, 1.6);
   const cloud = group(barrel, 0, 1.3, 0);
   for (let i = 0; i < 9; i++)
     ball(
@@ -179,7 +185,7 @@ export function village(
       Math.cos(i) * 0.32,
       0.31,
     );
-  const hearth = group(root, 0, 0, 6.24);
+  const hearth = group(root, 3.26, 0, 5.55);
   hearth.visible = night;
   put(hearth, "pot", "#58322a", 0, 0.33, 0, 0.92, 0.6, 0.92, pi);
   for (let i = 0; i < 7; i++)
@@ -203,7 +209,7 @@ export function village(
   target(hearth, "fire", 0, 1, 0, 1.94, 2, 1.94);
   const fire = new T.PointLight(0xff963b, 0, 15, 1.5);
   root.add(fire);
-  fire.position.set(0, 2, 4);
+  fire.position.set(3.26, 2, 5.55);
   const moon = new T.MeshBasicMaterial({
     color: night ? "#ffefbc" : "#fff2ba",
   });

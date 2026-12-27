@@ -245,11 +245,25 @@ function Challenge({
   }, [site, reset]);
   return <div ref={ref} />;
 }
-function Perfume({ i }: { i: number }) {
+function Perfume({ i, picker = false }: { i: number; picker?: boolean }) {
   const p = C.perfumes[i];
+  const photo = <img src={p.image || bottleSvg(p.color)} alt={p.name} />;
   return (
     <div className="perf">
-      <img src={p.image || bottleSvg(p.color)} alt={p.name} />
+      {picker ? (
+        <a
+          className="product-photo"
+          href={"/go/" + i + "/picker"}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={"شاهد " + p.name + " في المتجر"}
+        >
+          {photo}
+          <span>في المتجر ↗</span>
+        </a>
+      ) : (
+        photo
+      )}
       <div>
         <b>{p.name}</b>
         <div>{p.notes.join(" · ")}</div>
@@ -985,6 +999,7 @@ function App() {
                         {C.perfumes.map((p, i) => (
                           <button
                             key={i}
+                            aria-pressed={gift.perfume === i}
                             className={gift.perfume === i ? "active" : ""}
                             onClick={(e) => {
                               pack({ ...gift, perfume: i, bottle: p.color });
@@ -1000,7 +1015,7 @@ function App() {
                           </button>
                         ))}
                       </div>
-                      <Perfume i={gift.perfume} />
+                      <Perfume i={gift.perfume} picker />
                     </>
                   )}
                   {tab === 1 && (

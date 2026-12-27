@@ -196,7 +196,7 @@ async function route(req: Request, env: Env) {
   if (path.startsWith("/go/")) {
     const [, , num, place] = path.split("/");
     const i = index(Number(num), C.perfumes);
-    requireOk(["sent", "open", "catalog"].includes(place));
+    requireOk(["sent", "open", "catalog", "picker"].includes(place));
     const link = C.perfumes[i].url || C.store || "/store?perfume=" + i;
     const dest = new URL(link, u);
     requireOk(["https:", "http:"].includes(dest.protocol));

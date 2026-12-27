@@ -326,3 +326,25 @@ main.inside .scenery {
   box-shadow: 0 0 0 6px var(--paper);
   color: #fff;
 }
+
+.panel .shelf img {
+  object-fit: contain;
+  background: white;
+}
+.product-photo {
+  display: grid;
+  justify-items: center;
+  flex: none;
+  border-radius: 14px;
+  background: white;
+  color: #0a655b;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 0 5px 4px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.panel .product-photo img {
+  width: 86px;
+  height: 78px;
+}

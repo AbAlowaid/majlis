@@ -274,10 +274,11 @@ export function relatives(
         put(head, "ring", honey, s * 0.875, -0.38, 0.48, 0.097, 0.146, 0.1);
       }
     }
+    const eyes = group(head);
     // Friendly eyes, highlights, cheek tint and curved smile.
     for (const s of [-1, 1]) {
       ball(
-        head,
+        eyes,
         ink,
         0.339 * s,
         0.007,
@@ -286,7 +287,7 @@ export function relatives(
         kid ? 0.144 : 0.116,
         0.064,
       );
-      ball(head, white, 0.339 * s - 0.025, 0.05, 0.945, 0.027);
+      ball(eyes, white, 0.339 * s - 0.025, 0.05, 0.945, 0.027);
       ball(
         head,
         grandpa ? ivory : hair,
@@ -364,25 +365,30 @@ export function relatives(
     ball(arm, trim, side * 0.22, -0.74, 0.727, 0.224, 0.211, 0.072, 0, 0.24);
     ball(arm, skin, side * 0.2, -0.77, 0.875, 0.177, 0.155, 0.196);
     ball(arm, skin, side * 0.063, -0.723, 0.878, 0.086, 0.087, 0.144);
+    const shoulder = group(seated, -side * 0.616, 1.585, 0.02),
+      upper = group(shoulder, side * 0.616, -1.585, -0.02);
     rod(
-      seated,
+      upper,
       dress,
       [-side * 0.616, 1.585, 0.02],
       [-side * 0.837, 0.884, 0.371],
       0.259,
     );
-    ball(seated, dress, -side * 0.82, 0.889, 0.371, 0.26);
+    ball(upper, dress, -side * 0.82, 0.889, 0.371, 0.26);
+    // Rotate the complete forearm, hand and held item together around the elbow.
+    const elbow = group(upper, -side * 0.82, 0.889, 0.371),
+      forearm = group(elbow, side * 0.82, -0.889, -0.371);
     rod(
-      seated,
+      forearm,
       dress,
       [-side * 0.82, 0.889, 0.371],
       [-side * 0.425, 0.904, 0.807],
       0.223,
     );
     const bottle = platinum || m.extra === 2 ? gold?.clone() : undefined;
-    ball(seated, skin, -side * 0.398, 0.916, 0.882, 0.19);
+    ball(forearm, skin, -side * 0.398, 0.916, 0.882, 0.19);
     if (bottle) {
-      const hand = group(seated, -side * 0.49, 0.91, 1.06);
+      const hand = group(forearm, -side * 0.49, 0.91, 1.06);
       hand.rotation.y = x * 0.047;
       bottle.scale.setScalar(kid ? 0.61 : 0.57);
       hand.add(bottle);
@@ -403,7 +409,7 @@ export function relatives(
         );
     } else if (!kid) {
       put(
-        seated,
+        forearm,
         "pot",
         ivory,
         -side * 0.408,
@@ -415,7 +421,7 @@ export function relatives(
         pi,
       );
       put(
-        seated,
+        forearm,
         "rod",
         honey,
         -side * 0.408,
@@ -426,7 +432,7 @@ export function relatives(
         0.156,
       );
       put(
-        seated,
+        forearm,
         "rod",
         wood,
         -side * 0.408,
@@ -438,7 +444,7 @@ export function relatives(
       );
     }
     target(seated, "family" + i, 0, 1.89, 0.12, 2.38, 3.84, 1.91);
-    return { head, arm, side, bottle, seated, kid };
+    return { head, eyes, arm, shoulder, elbow, side, bottle, seated, kid };
   });
   const cat = group(root, -4.48, 0.12, 2.33);
   cat.rotation.y = 0.44;
@@ -525,79 +531,208 @@ export function relatives(
   put(toy, "ring", ivory, 0, 0, 0, 0.226, 0.226, 0.22);
   const kids = people.filter((p) => p.kid);
   toy.visible = false;
+  // Each beat has a leader and a partner. Taps interrupt the idle scenes.
+  const pulse = (seconds: number, duration: number) =>
+    Math.sin(pi * Math.min(1, Math.max(0, seconds / duration))) ** 2;
+  const handA = new T.Vector3(),
+    handB = new T.Vector3();
+  function palm(person: (typeof people)[number], out: T.Vector3) {
+    person.arm.updateMatrix();
+    person.seated.updateMatrix();
+    return out
+      .set(person.side * 0.2, -0.72, 1.04)
+      .applyMatrix4(person.arm.matrix)
+      .applyMatrix4(person.seated.matrix);
+  }
+  const beats = [
+    "story",
+    "toast",
+    "catch",
+    "laugh",
+    "whisper",
+    "wave",
+    "show",
+    "cat",
+    "echo",
+    "greet",
+  ] as const;
   let last = entrance ? 0.35 : -10,
-    who = 2,
-    pet = -10;
+    who = Math.min(2, people.length - 1),
+    pet = -10,
+    prop = "",
+    propAt = -10,
+    round = 0;
   return {
     touch(id: string, t: number) {
-      if (id === "cat") pet = t;
-      else if (id.startsWith("family")) {
+      if (id.startsWith("family")) {
         who = Number(id.slice(-1));
         last = t;
+        round++;
+        propAt = -10;
+      } else {
+        if (id === "cat") pet = t;
+        prop = id;
+        propAt = t;
+        last = -10;
       }
     },
     animate(t: number, reduce: boolean) {
       if (reduce) return;
-      const play = (t + 2) % 23,
-        pass = kids.length >= 2 && play < 4 && t - last > 2.2;
+      const age = t - last,
+        tapped = age >= 0 && age < 4.5,
+        reacting = t - propAt < 3.2;
+      const cycle = Math.floor(t / 5.8),
+        clock = tapped ? age : t % 5.8;
+      const lead = tapped ? who : (cycle + 1) % people.length;
+      const neighbor =
+        lead === people.length - 1 ? Math.max(0, lead - 1) : lead + 1;
+      const scene = tapped
+        ? (["wave", "laugh", "story", "echo", "greet"] as const)[round % 5]
+        : beats[cycle % beats.length];
+      const pass =
+        !reacting && scene === "catch" && kids.length >= 2 && clock < 4;
       toy.visible = pass;
-      if (pass) {
-        const u = (1 - Math.cos(play * pi)) / 2;
-        toy.position.lerpVectors(
-          kids[0].seated.position,
-          kids[1].seated.position,
-          u,
+      const first =
+          kids[Math.floor(cycle / beats.length) % Math.max(1, kids.length)],
+        second =
+          kids[
+            (Math.floor(cycle / beats.length) + 1) % Math.max(1, kids.length)
+          ];
+      people.forEach((person, i) => {
+        const { head, eyes, arm, shoulder, elbow, side, bottle, seated, kid } =
+          person;
+        const delay = Math.abs(i - lead) * 0.32,
+          dir = Math.sign((lead === i ? neighbor : lead) - i);
+        const pair = i === lead || i === neighbor;
+        const local = clock - delay;
+        const listen = pulse(clock, 4.5),
+          beat = pulse(local, 3.2);
+        const talking = pulse(clock - (i === lead ? 0 : 1.8), 2.3);
+        let turn = 0,
+          nod = 0,
+          tilt = 0,
+          lift = 0,
+          wave = 0,
+          bounce = 0,
+          lean = 0;
+        if (reacting) {
+          const age = t - propAt - i * 0.08,
+            reaction = pulse(age, 2.8);
+          if (prop === "cannon") {
+            bounce = 0.22 * pulse(age, 0.72);
+            nod = -0.46 * reaction;
+            turn = 0.42 * reaction;
+            wave = (kid ? 1 : 0.4) * reaction;
+          } else if (prop === "coffee") {
+            lift = reaction;
+            nod = 0.18 * reaction;
+          } else if (prop === "door" || prop === "camel") {
+            wave = reaction;
+            turn = 0.3 * dir * reaction;
+          } else {
+            turn =
+              ((prop === "cat" || prop === "tv"
+                ? -4
+                : prop === "radio" || prop === "fire"
+                  ? 4
+                  : 0) -
+                seated.position.x) *
+              0.095 *
+              reaction;
+            nod = 0.29 * reaction;
+            tilt = side * 0.14 * reaction;
+            if (kid && prop === "cat") wave = 0.74 * reaction;
+          }
+        } else if (pass) {
+          const participant = person === first || person === second;
+          const u = (1 - Math.cos(clock * pi)) / 2;
+          const x =
+            first.seated.position.x * (1 - u) + second.seated.position.x * u;
+          turn = Math.max(
+            -0.58,
+            Math.min(0.58, (x - seated.position.x) * 0.19),
+          );
+          nod = 0.18 - 0.49 * Math.abs(Math.sin(clock * pi));
+          if (participant) {
+            wave = 0.39 + 0.29 * (person === first ? u : 1 - u);
+            bounce = 0.08 * Math.abs(Math.sin(clock * pi));
+          }
+        } else {
+          switch (scene) {
+            case "whisper":
+              turn = dir * listen * (pair ? 0.68 : 0.22);
+              lean = dir * listen * (pair ? 0.095 : 0);
+              tilt = -lean;
+              nod = 0.15 * talking * Math.sin(clock * 8);
+              break;
+            case "toast":
+            case "show":
+              lift = (scene === "show" && bottle ? 1.18 : 0.86) * beat;
+              turn = dir * listen * 0.37;
+              nod = (kid ? 0.14 : -0.08) * beat;
+              if (kid && !bottle) wave = 0.55 * beat;
+              break;
+            case "laugh":
+              bounce = beat * Math.abs(Math.sin(local * 9)) * 0.14;
+              nod = beat * (0.15 * Math.sin(local * 9) - 0.17);
+              turn = dir * 0.37 * listen;
+              tilt = side * 0.12 * beat;
+              wave = beat * 0.48;
+              break;
+            case "wave":
+            case "greet":
+              wave = pulse(
+                clock - (scene === "wave" ? delay : i === lead ? 0 : 1.32),
+                2.52,
+              );
+              nod = 0.15 * wave * Math.sin(local * 7);
+              turn = i === lead ? 0 : dir * 0.4 * listen;
+              break;
+            case "cat":
+              turn = (-3 - seated.position.x) * 0.096 * listen;
+              nod = 0.34 * beat;
+              if (kid) wave = beat * 0.55;
+              break;
+            case "echo":
+              nod = 0.27 * Math.sin(local * 6) * beat;
+              tilt = 0.22 * Math.cos(local * 4) * beat;
+              turn = dir * 0.36 * listen;
+              wave = 0.65 * beat;
+              break;
+            default:
+              turn = dir * 0.54 * listen;
+              nod = 0.14 * Math.sin(clock * 7) * talking;
+              wave = pair ? 0.65 * talking : 0;
+              lean = dir * 0.04 * listen;
+          }
+          if (tapped && i === lead) wave = Math.max(wave, pulse(age, 1.9));
+        }
+        eyes.scale.y =
+          1 - 0.92 * pulse((t + i * 1.97) % (3.2 + i * 0.33), 0.17);
+        head.rotation.set(
+          -0.08 + 0.046 * Math.sin(t * 1.42 + i) + nod,
+          0.11 * Math.sin(t * 0.83 + i * 2.2) + turn,
+          0.042 * Math.sin(t * 0.89 + i) + tilt - side * wave * 0.1,
         );
-        toy.position.y += 1.45 + 1.55 * Math.abs(Math.sin(play * pi));
-        toy.position.z += 1.18;
+        seated.rotation.z = -lean;
+        seated.position.y = 0.62 + 0.023 * Math.sin(t * 2 + i) + bounce;
+        arm.rotation.z = side * wave * (1.68 + 0.29 * Math.sin(t * 12 + i));
+        arm.rotation.x = -wave * 0.55;
+        shoulder.rotation.x = -0.62 * lift;
+        elbow.rotation.x = -shoulder.rotation.x;
+        elbow.rotation.z = side * 0.18 * lift;
+        if (bottle)
+          bottle.rotation.y = 0.12 * Math.sin(t * 1.8 + i) + wave * 0.44;
+      });
+      if (pass) {
+        const u = (1 - Math.cos(clock * pi)) / 2;
+        toy.position.lerpVectors(palm(first, handA), palm(second, handB), u);
+        toy.position.y += 1.68 * Math.abs(Math.sin(clock * pi));
+        toy.position.z += 0.5 * Math.abs(Math.sin(clock * pi));
         toy.rotation.z = t * 5;
       }
-      people.forEach(({ head, arm, side, bottle, seated, kid }, i) => {
-        const elapsed = t - last;
-        const wave =
-          who === i && elapsed > 0 && elapsed < 2.12
-            ? Math.min(1, elapsed * 3, (2.12 - elapsed) * 3)
-            : 0;
-        head.rotation.y = 0.159 * Math.sin(t * 0.83 + i * 2.2) * (1 - wave);
-        head.rotation.x =
-          -0.082 +
-          0.046 * Math.sin(t * 1.42 + i) +
-          wave * 0.126 * Math.sin(elapsed * 6);
-        head.rotation.z = 0.048 * Math.sin(t * 0.89 + i) - side * wave * 0.104;
-        arm.rotation.z = side * wave * (1.68 + 0.26 * Math.sin(elapsed * 13));
-        arm.rotation.x = -wave * 0.55;
-        const chat = (t + (i % 2) * 0.33) % 13,
-          chatting = Math.sin(pi * Math.min(1, chat / 4));
-        const turn = (i % 2 ? -1 : 1) * chatting;
-        const reply = t - last - 0.58;
-        const response =
-          i !== who && Math.abs(who - i) === 1 && reply > 0 && reply < 2
-            ? Math.sin((reply * pi) / 2)
-            : 0;
-        head.rotation.y += turn * 0.52 + response * Math.sign(who - i) * 0.52;
-        head.rotation.x +=
-          chatting * 0.12 * Math.sin(chat * 7) +
-          response * 0.15 * Math.sin(reply * 9);
-        seated.position.y =
-          0.62 +
-          0.023 * Math.sin(t * 2 + i) +
-          0.055 * chatting * Math.abs(Math.sin(chat * 5));
-        if (pass && kid) {
-          head.rotation.y = (toy.position.x - seated.position.x) * 0.23;
-          head.rotation.x = -0.26 * Math.abs(Math.sin(play * pi));
-          arm.rotation.z = side * (1.18 + 0.47 * Math.cos(play * pi));
-        }
-        if (t - pet < 2 && kid) {
-          head.rotation.y = -0.58;
-          head.rotation.x = 0.3;
-        }
-        if (bottle) {
-          bottle.rotation.y = 0.12 * Math.sin(t * 1.8 + i) + wave * 0.44;
-          bottle.rotation.z = side * wave * 0.14;
-        }
-      });
       const k = Math.min(1, (t - pet) / 1.25);
-      const chase = Math.sin(pi * Math.min(1, ((t + 4) % 29) / 6)) ** 2;
+      const chase = scene === "cat" && !reacting ? pulse(clock, 4.5) : 0;
       cat.position.x = -4.48 + 2.6 * chase;
       cat.position.z = 2.33 + 2.5 * chase;
       cat.rotation.y = 0.44 + chase;

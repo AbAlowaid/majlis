@@ -470,7 +470,15 @@ function house(
       }
     }
   }
-  const outside = village(root, b, region, period, leaf, leafMaterial);
+  const outside = village(
+    root,
+    b,
+    region,
+    period,
+    leaf,
+    leafMaterial,
+    walls[0],
+  );
   palm(root, 3, -23, 10.9);
   palm(root, -3.1, -19.4, 8.52);
   // A shaded lane, seen through the hinged doors and from the high camera.
@@ -932,10 +940,10 @@ export function courtyard(
   return {
     dispose: controller.dispose,
     activate(id: string, time: number) {
+      family.touch(id, time);
       if (id === "door") home.toggle();
       else if (id === "coffee") lastPour = time;
       else {
-        family.touch(id, time);
         home.outside.touch(id, time);
       }
     },

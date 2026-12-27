@@ -38,7 +38,7 @@ const worker = await unstable_dev("worker/index.ts", {
 });
 const localOrigin = "http://127.0.0.1:" + worker.port;
 const publicRoutes =
-  /^\/(?:demo|how|privacy|store|m\/(?:example|[0-9a-f]{32})|og\/(?:example|[0-9a-f]{32})\.png|go\/\d+\/(?:open|catalog|sent)|api\/(?:home|room\/(?:example|[0-9a-f]{32})))?$/;
+  /^\/(?:demo|how|privacy|store|m\/(?:example|[0-9a-f]{32})|og\/(?:example|[0-9a-f]{32})\.png|go\/\d+\/(?:open|catalog|sent|picker)|api\/(?:home|room\/(?:example|[0-9a-f]{32})))?$/;
 const forms =
   /^\/api\/(?:create|(?:send|report)\/(?:example|[0-9a-f]{32})|(?:delete|remove|open|profile)\/[0-9a-f]{32})$/;
 const types = {
