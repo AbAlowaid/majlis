@@ -221,7 +221,7 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
   await request("create", look, "", 401);
   await request("send/" + sender.id, gift, "", 401);
   await request("login", { credential: "bad" }, "", 401);
-  const signIn = async (uid) => {
+  const signIn = async (uid, contact = true) => {
     session = randomUUID();
     const { createHash } = await import("node:crypto");
     await query("INSERT INTO majlis.sessions VALUES($1,$2,$3)", [
@@ -229,6 +229,7 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
       uid,
       Date.now() + 100000,
     ]);
+    if (!contact) return;
     await request("contact", {
       name: "محمد",
       city: "الرياض",
@@ -242,7 +243,8 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
   await request("send/" + win.id, gift, "", 403);
   await request("claim/" + win.id, {}, "", 409);
   for (let i = 0; i < 30; i++) {
-    await signIn("guest" + i);
+    // Contact details are optional, so every other guest skips them.
+    await signIn("guest" + i, i % 2 === 0);
     await request("send/" + win.id, gift);
     await request("send/" + win.id, { ...gift, sender: "بديل" }, "", 409);
   }

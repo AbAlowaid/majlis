@@ -1,5 +1,5 @@
 import { verifyGoogle } from "./identity";
-import { platinumAt } from "../config";
+import { platinumAt, traits } from "../config";
 import SunCalc from "suncalc";
 import { config as C, type Season } from "../config";
 import { escape, og } from "./og";
@@ -303,6 +303,15 @@ async function route(req: Request, env: Env) {
         dress: index(m.dress, C.fabrics),
         hair: index(m.hair, [0, 1, 2]),
         extra: index(m.extra, [0, 1, 2, 3]),
+        ...Object.fromEntries(
+          traits
+            .filter(([key]) => m[key] !== undefined)
+            .map(([key, size]) => {
+              const v = m[key];
+              requireOk(Number.isInteger(v) && v >= 0 && v < size);
+              return [key, v];
+            }),
+        ),
       };
     });
     return sql(
@@ -437,7 +446,7 @@ async function route(req: Request, env: Env) {
       uid,
       clean(b.name, 24),
       phone,
-      clean(b.city, 50),
+      b.city ? clean(b.city, 50) : "",
       Number(b.marketing === true),
       now,
     ).run();
@@ -527,7 +536,7 @@ async function route(req: Request, env: Env) {
     return json({ settings, counts, reports, top, rewards, official: !local });
   }
   if (path === "/api/create" && post) {
-    requireOk(!client || participant, "سجّل دخولك وأكمل بياناتك", 401);
+    requireOk(!client || uid, "سجّل دخولك بحساب Google", 401);
     await limit("create", 8);
     await human();
     const id = token(),
@@ -759,7 +768,7 @@ async function route(req: Request, env: Env) {
   requireOk(post);
   if (action === "send") {
     if (client && !demo) {
-      requireOk(participant, "سجّل دخولك وأكمل بياناتك", 401);
+      requireOk(uid, "سجّل دخولك بحساب Google", 401);
       requireOk(
         !owner && proprietor?.uid !== uid && b.mine !== r.id,
         "ما تقدر تهدي مجلسك",

@@ -6,7 +6,25 @@ export type Member = {
   dress: number;
   hair: number;
   extra: number;
+  // Added later. Rooms saved before the wardrobe do not have these.
+  style?: number;
+  head?: number;
+  cover?: number;
+  cut?: number;
+  tone?: number;
+  beard?: number;
+  trim?: number;
+  face?: number;
+  hold?: number;
+  wear?: number;
+  jewel?: number;
+  size?: number;
+  eyes?: number;
 };
+export type Trait = Exclude<
+  keyof Member,
+  "kind" | "skin" | "dress" | "hair" | "extra"
+>;
 export const familyDefaults: Member[] = [0, 2, 3, 1].map((kind, i) => ({
   kind,
   skin: [2, 1, 0, 2][i],
@@ -14,19 +32,108 @@ export const familyDefaults: Member[] = [0, 2, 3, 1].map((kind, i) => ({
   hair: 0,
   extra: i === 3 ? 1 : 0,
 }));
+/** How many choices each optional trait has. The server checks against this. */
+export const traits = Object.entries({
+  style: 6,
+  head: 7,
+  cover: 11,
+  cut: 6,
+  tone: 6,
+  beard: 6,
+  trim: 8,
+  face: 4,
+  hold: 7,
+  wear: 7,
+  jewel: 5,
+  size: 3,
+  eyes: 4,
+} satisfies Record<Trait, number>) as [Trait, number][];
 export const config = {
   regions: ["نجدي", "حجازي", "شرقاوي", "جنوبي", "شمالي"],
   times: ["الصباح", "الظهر", "المساء", "الليل"],
   skins: ["#f7bc87", "#e39b69", "#c67c4d", "#99512f", "#663620"],
+  // Entry 0 always means "whatever this region wears".
   fabrics: [
-    "#fff7de",
+    "",
     "#fffbef",
     "#24233b",
     "#165c57",
     "#933646",
     "#bf8337",
     "#677896",
+    "#d9c3a0",
+    "#d8788f",
+    "#7a4a8c",
+    "#4a9ac0",
+    "#7d8f4a",
+    "#5b3a28",
   ],
+  covers: [
+    "",
+    "#fffaf0",
+    "#1f1b26",
+    "#b8262d",
+    "#8a4931",
+    "#e2b23a",
+    "#2f6b52",
+    "#cfab87",
+    "#8a3042",
+    "#d98ca4",
+    "#3f6e96",
+  ],
+  tones: ["#33201b", "#5d3420", "#864826", "#b77a3c", "#b9b4ad", "#f4f0e6"],
+  trims: [
+    "",
+    "#ecac4b",
+    "#d8dbe0",
+    "#b32e24",
+    "#117773",
+    "#d8678a",
+    "#3c5a9a",
+    "#2b2226",
+  ],
+  irises: ["#321a1a", "#6b3d1c", "#4d6b34", "#3d6b86"],
+  // Head covers and hair cuts for each character, 0 being regional.
+  heads: [
+    [
+      "زي المنطقة",
+      "شماغ وعقال",
+      "غترة وعقال",
+      "عمامة حجازية",
+      "عصابة ورد",
+      "طاقية",
+      "بدون غطاء",
+    ],
+    [
+      "زي المنطقة",
+      "شيلة",
+      "محرمة حجازية",
+      "منديل عسيري",
+      "منديل وطفشة",
+      "عصابة بدوية",
+    ],
+    [
+      "زي المنطقة",
+      "شعره باين",
+      "طاقية",
+      "شماغ وعقال",
+      "عمامة صغيرة",
+      "عصابة ورد",
+    ],
+    ["زي المنطقة", "شعرها باين", "بخنق", "منديل أصفر", "ربطات", "هامة ذهب"],
+  ],
+  cuts: [
+    ["قصير", "مموّج", "طويل"],
+    [],
+    ["ناعم", "كيرلي", "قصير مرّة", "سبايكي", "طويل"],
+    ["ضفيرتين", "مفرود", "كيرلي", "ذيل حصان", "كعكتين", "قصير"],
+  ],
+  beards: ["لحية وشنب", "شنب", "سكسوكة", "لحية خفيفة", "لحية طويلة", "حليق"],
+  wears: ["زي المنطقة", "بدون", "بشت", "سديري", "دقلة", "فروة", "جنبية"],
+  faces: ["بدون", "نظارة دائرية", "نظارة مربعة", "نظارة شمسية"],
+  holds: ["فنجال قهوة", "بدون", "عطر جزل", "مسباح", "وردة", "فانوس", "مبخرة"],
+  jewels: ["زي المنطقة", "بدون", "قلادة ذهب", "قلادة فضة ومرجان", "عقد ريحان"],
+  sizes: ["وسط", "صغير", "كبير"],
   films: ["العنبر ودوبامين", "فخامة العطور", "روائح الفنادق", "عمبر"],
   title: "مجلس جزل",
   brand: "جزل",
@@ -611,6 +718,8 @@ export const config = {
       "عسى بيتكم دايم عامر بالفرح",
     ],
     cat: "داعب القطو",
+    lamb: "لاعب الخروف",
+    window: "دق على شباك الجيران",
     radio: "راديو المجلس",
     coffee: "صبّ القهوة",
     door: "افتح الباب أو سكّره",

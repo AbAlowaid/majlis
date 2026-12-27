@@ -41,6 +41,12 @@ export function workshop(hit: T.Mesh[]) {
     metal: new T.CylinderGeometry(1, 1, 1, 24),
   };
   const clay = new T.MeshLambertMaterial(),
+    // Small moving parts merge into one mesh per joint. Drapes are open shells.
+    dyed = new T.MeshLambertMaterial({ vertexColors: true }),
+    drape = new T.MeshLambertMaterial({
+      vertexColors: true,
+      side: T.DoubleSide,
+    }),
     hidden = new T.MeshBasicMaterial({ visible: false });
   const batches = new Map<
     T.Object3D,
@@ -75,7 +81,9 @@ export function workshop(hit: T.Mesh[]) {
     ry = 0,
     rz = 0,
   ) {
-    const mat = typeof p === "string" ? clay : p,
+    // "~#rrggbb" is a two-sided cloth.
+    const soft = typeof p === "string" && p[0] === "~";
+    const mat = typeof p === "string" ? (soft ? drape : clay) : p,
       geom = typeof shape === "string" ? shapes[shape] : shape;
     const key = geom.id + "-" + mat.id;
     if (!batches.has(parent)) batches.set(parent, new Map());
@@ -90,11 +98,73 @@ export function workshop(hit: T.Mesh[]) {
       .get(key)!
       .parts.push([
         unit.matrix.clone(),
-        new T.Color(typeof p === "string" ? p : "white"),
+        new T.Color(typeof p === "string" ? p.slice(soft ? 1 : 0) : "white"),
       ]);
   }
+  type Part = {
+    geom: T.BufferGeometry;
+    mat: T.Material;
+    parts: [T.Matrix4, T.Color][];
+  };
+  function merge(list: Part[], material: T.Material) {
+    let vertices = 0,
+      indices = 0;
+    for (const { geom, parts } of list) {
+      const n = geom.attributes.position.count;
+      vertices += n * parts.length;
+      indices += (geom.index?.count ?? n) * parts.length;
+    }
+    const position = new Float32Array(vertices * 3),
+      normal = new Float32Array(vertices * 3),
+      color = new Float32Array(vertices * 3),
+      index = new Uint32Array(indices);
+    const v = new T.Vector3(),
+      n = new T.Matrix3();
+    let at = 0,
+      ix = 0;
+    for (const { geom, parts } of list) {
+      const P = geom.attributes.position,
+        N = geom.attributes.normal,
+        I = geom.index;
+      for (const [matrix, tint] of parts) {
+        n.getNormalMatrix(matrix);
+        for (let i = 0; i < P.count; i++) {
+          const o = (at + i) * 3;
+          v.fromBufferAttribute(P, i).applyMatrix4(matrix).toArray(position, o);
+          v.fromBufferAttribute(N, i)
+            .applyMatrix3(n)
+            .normalize()
+            .toArray(normal, o);
+          tint.toArray(color, o);
+        }
+        for (let i = 0; i < (I?.count ?? P.count); i++)
+          index[ix++] = at + (I ? I.getX(i) : i);
+        at += P.count;
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.BufferAttribute(position, 3));
+    g.setAttribute("normal", new T.BufferAttribute(normal, 3));
+    g.setAttribute("color", new T.BufferAttribute(color, 3));
+    g.setIndex(new T.BufferAttribute(index, 1));
+    return new T.Mesh(g, material);
+  }
   function finish() {
-    for (const [parent, sets] of batches)
+    for (const [parent, sets] of batches) {
+      for (const base of [clay, drape]) {
+        const list = [...sets.values()].filter((s) => s.mat === base);
+        const total = list.reduce(
+          (n, s) => n + s.geom.attributes.position.count * s.parts.length,
+          0,
+        );
+        // Whole streets stay instanced. A head or an arm becomes one draw call.
+        if (!total || (base === clay && (total > 24000 || list.length < 2)))
+          continue;
+        const mesh = merge(list, base === clay ? dyed : drape);
+        mesh.castShadow = mesh.receiveShadow = true;
+        parent.add(mesh);
+        for (const [key, s] of sets) if (s.mat === base) sets.delete(key);
+      }
       for (const { geom, mat, parts } of sets.values()) {
         const mesh = new T.InstancedMesh(geom, mat, parts.length);
         parts.forEach(([matrix, color], i) => {
@@ -106,6 +176,7 @@ export function workshop(hit: T.Mesh[]) {
         mesh.receiveShadow = true;
         parent.add(mesh);
       }
+    }
     batches.clear();
   }
   function target(
