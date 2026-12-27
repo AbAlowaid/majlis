@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 import assert from "node:assert/strict";
+import { config as C } from "../config.ts";
 const base = process.env.URL || "http://localhost:8787";
 mkdirSync("qa", { recursive: true });
 const browser = await chromium.launch({
@@ -53,6 +54,7 @@ try {
   await shot(p, "home");
   await button(p, "افتح مجلسك");
   await p.locator("input").fill("سلمان");
+  await p.getByText(C.ui.avatar, { exact: true }).click();
   await button(p, "رجل");
   await button(p, "لحية");
   await shot(p, "avatar");

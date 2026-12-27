@@ -114,9 +114,28 @@ export function bottleSvg(i: number) {
     )
   );
 }
+/** Gifts laid out on the table. Any older ones are in the gift list. */
+export const tableFull = 30;
 export function positions(n: number) {
+  if (n > 12) {
+    // Up to five full rows, filling the table towards the guests.
+    const depth = n <= 20 ? 4 : 5,
+      s = n <= 20 ? 0.66 : 0.52;
+    return Array.from({ length: depth }, (_, row) => {
+      const count = Math.floor((n + depth - 1 - row) / depth);
+      return Array.from({ length: count }, (_, j) => {
+        const side = j - (count - 1) / 2;
+        return {
+          x: (side + (row % 2 ? 0.12 : -0.12)) * 1.96 * s,
+          z: (row - (depth - 1) / 2) * 1.92 * s + 0.3 - Math.abs(side) * 0.05,
+          s,
+          a: side * -0.07 + (j % 2 ? 0.05 : -0.04),
+        };
+      });
+    }).flat();
+  }
   const rows =
-    n <= 4
+    n <= 3
       ? [n]
       : n <= 8
         ? [Math.ceil(n / 2), Math.floor(n / 2)]

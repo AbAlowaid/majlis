@@ -16,3 +16,4 @@ Instructions for any coding agent (Claude, ChatGPT/Codex or other) working in th
 - `npm test` and `npm run test:postgres` cover the server and database
 - `node tests/shot.mjs o=name region=0 time=3 w=390 h=844` saves a screenshot to `qa/`
 - `node tests/people.mjs` checks every wardrobe option and saves contact sheets of the characters to `qa/`
+- `node tests/table.mjs` checks that every number of gifts fits on the table

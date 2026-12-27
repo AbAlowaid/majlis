@@ -31,7 +31,7 @@ try {
   await page.getByLabel(C.ui.unmute, { exact: true }).waitFor();
   assert.equal((await page.locator("header .brand").innerText()).trim(), "");
   assert.equal(await page.locator("header .brand img").count(), 1);
-  await page.touchscreen.tap(44, 285);
+  await page.touchscreen.tap(58, 300);
   assert.equal(
     await page.locator("canvas").getAttribute("data-last-action"),
     "tv",
@@ -113,7 +113,7 @@ try {
   const inEditor = await currentTime();
   await page.getByLabel(C.ui.close, { exact: true }).first().click();
   await page.waitForTimeout(1500);
-  await page.touchscreen.tap(44, 285);
+  await page.touchscreen.tap(58, 300);
   await panel.waitFor();
   await page.waitForTimeout(1400);
   assert((await currentTime()) > inEditor);

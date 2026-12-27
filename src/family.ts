@@ -36,12 +36,16 @@ export function relatives(
     target(seated, "family" + i, 0, 1.89, 0.12, 2.38, 3.84, 1.91);
     return { ...person, seated };
   });
-  const cat = group(root, -4.48, 0.12, 2.33);
-  cat.rotation.y = 0.44;
+  // The cat sits in front of the carpet, across from the fire.
+  const home = { x: 3.7, z: 5.3 };
+  const cat = group(root, home.x, 0.03, home.z),
+    under = group(root, home.x, 0, home.z);
+  cat.rotation.y = -0.44;
+  cat.scale.setScalar(0.84);
   const fur = "#de7627",
     cream = "#ffefc9",
     stripe = "#a94419";
-  shadow(root, -4.48, 2.33, 2.8, 2.22, 0.1);
+  shadow(under, 0, 0, 2.4, 1.9);
   ball(cat, fur, 0, 0.6, 0, 0.56, 0.69, 0.474);
   ball(cat, cream, 0, 0.563, 0.238, 0.416, 0.548, 0.291);
   const face = group(cat, 0, 1.39, 0.12);
@@ -221,11 +225,7 @@ export function relatives(
             turn = 0.3 * dir * reaction;
           } else {
             turn =
-              ((prop === "cat" || prop === "tv"
-                ? -4
-                : prop === "radio" || prop === "fire"
-                  ? 4
-                  : 0) -
+              (({ tv: -6, fire: -4, cat: 3.7, radio: 5.6 }[prop] ?? 0) -
                 seated.position.x) *
               0.095 *
               reaction;
@@ -279,7 +279,7 @@ export function relatives(
               turn = i === lead ? 0 : dir * 0.4 * listen;
               break;
             case "cat":
-              turn = (-3 - seated.position.x) * 0.096 * listen;
+              turn = (3 - seated.position.x) * 0.096 * listen;
               nod = 0.34 * beat;
               if (kid) wave = beat * 0.55;
               break;
@@ -324,10 +324,10 @@ export function relatives(
       }
       const k = Math.min(1, (t - pet) / 1.25);
       const chase = scene === "cat" && !reacting ? pulse(clock, 4.5) : 0;
-      cat.position.x = -4.48 + 2.6 * chase;
-      cat.position.z = 2.33 + 2.5 * chase;
-      cat.rotation.y = 0.44 + chase;
-      cat.position.y = 0.12 + Math.abs(Math.sin(k * 2 * pi)) * (1 - k) * 0.94;
+      under.position.x = cat.position.x = home.x - 1.5 * chase;
+      under.position.z = cat.position.z = home.z + 0.35 * chase;
+      cat.rotation.y = -0.44 - chase;
+      cat.position.y = 0.03 + Math.abs(Math.sin(k * 2 * pi)) * (1 - k) * 0.94;
       face.rotation.z = 0.13 * Math.sin(t * 1.6) + 0.42 * Math.sin(k * 2 * pi);
       face.rotation.y = 0.29 * Math.sin(t * 0.84);
       tail.rotation.z = 0.35 * Math.sin(t * 3.16);

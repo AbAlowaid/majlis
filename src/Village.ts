@@ -185,7 +185,7 @@ export function village(
       Math.cos(i) * 0.32,
       0.31,
     );
-  const hearth = group(root, 3.26, 0, 5.55);
+  const hearth = group(root, -3.7, 0, 5.75);
   hearth.visible = night;
   put(hearth, "pot", "#58322a", 0, 0.33, 0, 0.92, 0.6, 0.92, pi);
   for (let i = 0; i < 7; i++)
@@ -209,7 +209,7 @@ export function village(
   target(hearth, "fire", 0, 1, 0, 1.94, 2, 1.94);
   const fire = new T.PointLight(0xff963b, 0, 15, 1.5);
   root.add(fire);
-  fire.position.set(3.26, 2, 5.55);
+  fire.position.set(-3.7, 2, 5.75);
   const moon = new T.MeshBasicMaterial({
     color: night ? "#ffefbc" : "#fff2ba",
   });

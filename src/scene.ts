@@ -11,7 +11,7 @@ import {
   type Gift,
   type Wrap,
 } from "../config";
-import { printBox, texture, label, tag, positions } from "./art";
+import { printBox, texture, label, tag, positions, tableFull } from "./art";
 
 // A new fabric, bottle or ribbon rebuilds its meshes, not the animation clocks.
 const clocks = new WeakMap<
@@ -489,7 +489,7 @@ function build(scene: T.Scene, data: StageData) {
   let glow: T.Sprite | undefined;
   const smoke: T.Sprite[] = [],
     water: T.Mesh[] = [];
-  let arrival: T.Group | undefined;
+  let arrival: T.Group | undefined, fountain: T.Group | undefined;
   let lid: T.Group | undefined, flask: T.Group | undefined;
   const hit: T.Mesh[] = [];
   const focus = data.focus;
@@ -498,7 +498,7 @@ function build(scene: T.Scene, data: StageData) {
     flask = perfumeModel(C.perfumes[focus.perfume], focus.bottle);
     table.add(flask);
   } else {
-    const n = Math.min(data.gifts.length, 12);
+    const n = Math.min(data.gifts.length, tableFull);
     // Oval turned wood and brass table
     const base = group(table);
 
@@ -668,14 +668,12 @@ function build(scene: T.Scene, data: StageData) {
       hit.push(proxy);
     }
     if (data.gifts.length >= 15) {
-      // Keep the fountain between the two hands on the right at the starting angle.
-      const x =
-        (data.qualified ?? data.gifts.length) < platinumAt
-          ? 3.42
-          : data.look.avatar === 4
-            ? 2.64
-            : 3.12;
-      const f = group(table, x, 0.02, -1.85);
+      // It stands on the carpet in its own stone basin, clear of the gifts.
+      const f = (fountain = group(scene, -5.7, -1.8, 3.1));
+      f.scale.setScalar(1.2);
+      cyl(f, "#d9b98c", 0.86, 0.2, 0, 0.1, 0);
+      cyl(f, "#b98a5c", 0.8, 0.05, 0, 0.215, 0);
+      shadow(f, 0, 0.012, 0, 2.7, 2.7);
       for (let i = 0; i < 3; i++) {
         const h = 0.28 + i * 0.59,
           w = 0.67 - i * 0.167;
@@ -749,7 +747,7 @@ function build(scene: T.Scene, data: StageData) {
       table.add(inst);
     });
   }
-  return { table, lid, flask, smoke, hit, arrival, water, glow };
+  return { table, lid, flask, smoke, hit, arrival, water, glow, fountain };
 }
 
 export function mount(
@@ -834,10 +832,8 @@ export function mount(
   }
   renderer.shadowMap.enabled = world;
   renderer.shadowMap.type = T.PCFShadowMap;
-  const { table, lid, flask, smoke, hit, arrival, water, glow } = build(
-    scene,
-    data,
-  );
+  const { table, lid, flask, smoke, hit, arrival, water, glow, fountain } =
+    build(scene, data);
   const yard = world
     ? courtyard(
         scene,
@@ -862,14 +858,14 @@ export function mount(
         o.color.set([0xfff7e8, 0xffe1ba, 0xffac62, 0xaabfff][period]);
       }
     });
-    table.scale.setScalar(0.823);
+    table.scale.setScalar(0.79);
     table.position.set(0, -0.595, 1.4);
     scene.fog = new T.Fog(
       ["#f7f6df", "#fff0ce", "#ffa778", "#393660"][data.period ?? 1],
       32,
       67,
     );
-    table.traverse((o) => {
+    const cast = (o: T.Object3D) => {
       if (
         o instanceof T.Mesh &&
         !o.material.transparent &&
@@ -878,7 +874,9 @@ export function mount(
         o.castShadow = true;
         o.receiveShadow = true;
       }
-    });
+    };
+    table.traverse(cast);
+    fountain?.traverse(cast);
   }
   let bright = false,
     smoking = -10000;
@@ -1009,6 +1007,7 @@ export function mount(
     const closeup = interaction.portrait.progress;
     if (world) {
       table.visible = closeup < 0.55;
+      if (fountain) fountain.visible = closeup < 0.2;
       if (table.visible)
         table.position.y = -0.595 - 4 * Math.min(1, closeup / 0.55) ** 2;
     }

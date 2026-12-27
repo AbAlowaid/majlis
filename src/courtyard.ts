@@ -438,8 +438,14 @@ function house(
       if (front || back)
         palm(o, (front ? 8.85 : 9.54) * s, -9, front ? 10.77 + 1.09 * s : 8.41);
       if (i === 1 || back) {
-        jar(o, s * 3.4, -10, 1.47);
-        jar(o, s * 4.65, -10.25, 0.83);
+        // Beside the sofas, not inside them.
+        if (back) {
+          jar(o, s * 7.2, -10, 1.3);
+          jar(o, s * 8.35, -10.25, 0.83);
+        } else if (s > 0) {
+          jar(o, 3.4, -10, 1.47);
+          jar(o, 4.65, -10.25, 0.83);
+        }
       }
     }
     if (!back) {
@@ -603,14 +609,15 @@ export function courtyard(
   const rug = textile(region);
   rug.color.set([0xffffff, 0x8fcaff, 0x86ffc4, 0xffadff, 0xedbc83][region]);
   if (count >= 3) {
-    box(root, rug, 0, 0.036, 0.3, 14.5, 0.048, 12.4);
+    // It ends behind the fire, the lantern and the cat.
+    box(root, rug, 0, 0.036, -0.65, 14.5, 0.048, 10.5);
     for (let j = -46; j <= 46; j++)
       box(
         root,
         j % 2 ? ivory : "#d68f4d",
         j * 0.153,
         0.047,
-        6.65,
+        4.75,
         0.055,
         0.045,
         0.37,
@@ -688,26 +695,33 @@ export function courtyard(
     return backrest;
   }
   const familyBack = sofa(0, -4.74, 0, 5);
-  for (const s of [-1, 1]) sofa(8.5 * s, 0.55, (-pi / 2) * s, 3);
-  sofa(0, 9.7, pi, 4);
+  for (const s of [-1, 1]) sofa(8.5 * s, 3, (-pi / 2) * s, 2);
+  sofa(0, 10.7, pi, 4);
   shadow(root, 0, 1.1, 11.7, 8.86, 0.086);
   const family = relatives(root, b, host, entrance, count >= platinumAt, look);
-  // A wooden CRT on splayed legs. Keep the speaker and tuning controls on
+  // A wooden CRT on a low cabinet, turned to the guests. Keep the speaker and tuning controls on
   // the case, so they still read from the side when circling the family.
-  const consoleTable = group(root, -6.39, 0.09, -3.05);
-  consoleTable.rotation.y = 0.49;
+  const consoleTable = group(root, -6, 0.06, -1.3);
+  consoleTable.rotation.y = 0.55;
   shadow(consoleTable, 0, 0, 3.85, 2.65);
-  const tv = group(consoleTable, 0, 0.5, 0);
-  put(consoleTable, "soft", wood, 0, 0.55, 0, 2.78, 0.2, 1.59);
-  box(consoleTable, honey, 0, 0.56, 0.79, 2.52, 0.034, 0.012);
-  box(consoleTable, wood, 0, 0.15, 0, 2.47, 0.075, 1.22);
+  const tv = group(consoleTable, 0, 0.62, 0);
+  put(consoleTable, "soft", wood, 0, 0.5, 0, 2.7, 0.78, 1.5);
+  put(consoleTable, "soft", "#7f4425", 0, 0.9, 0, 2.94, 0.13, 1.68);
+  for (const s of [-1, 1]) {
+    put(consoleTable, "soft", "#8a4b29", 0.64 * s, 0.5, 0.745, 1.18, 0.6, 0.06);
+    box(consoleTable, honey, 0.64 * s, 0.5, 0.78, 0.3, 0.3, 0.02, 0, pi / 4);
+    box(consoleTable, wood, 0.64 * s, 0.5, 0.787, 0.17, 0.17, 0.02, 0, pi / 4);
+    ball(consoleTable, honey, 0.12 * s, 0.5, 0.81, 0.045);
+    for (const z of [-0.5, 0.5])
+      put(consoleTable, "pot", wood, 1.12 * s, 0.06, z, 0.1, 0.14, 0.1, pi);
+  }
   for (const s of [-1, 1])
     for (const z of [-1, 1])
       rod(
         tv,
         wood,
-        [s * 1.17, -0.49, z * 0.56],
-        [s * 0.78, 0.65, z * 0.41],
+        [s * 1.02, 0.34, z * 0.5],
+        [s * 0.84, 0.65, z * 0.43],
         0.085,
       );
   put(tv, "soft", "#733d23", 0, 1.48, 0, 2.56, 1.96, 1.42);
@@ -790,10 +804,25 @@ export function courtyard(
   }
   ball(tv, "#462e1b", 0, 2.45, -0.22, 0.28, 0.156, 0.19);
   const tvBox = target(tv, "tv", 0, 1.58, 0.05, 2.72, 2.86, 1.74);
-  const radio = group(root, 4.57, 0.095, 2.52);
-  radio.rotation.y = -0.37;
+  // The radio has its own round stool, within reach of the side sofa.
+  const stool = group(root, 5.45, 0.06, 2.95);
+  stool.rotation.y = -0.42;
+  put(stool, "metal", "#7f4425", 0, 0.6, 0, 1.08, 0.13, 0.86);
+  put(stool, "metal", honey, 0, 0.6, 0, 1.095, 0.03, 0.875);
+  for (const s of [-1, 1])
+    for (const z of [-1, 1])
+      rod(
+        stool,
+        wood,
+        [s * 0.78, 0, z * 0.52],
+        [s * 0.62, 0.56, z * 0.42],
+        0.075,
+      );
+  rod(stool, wood, [-0.7, 0.3, 0], [0.7, 0.3, 0], 0.045);
+  shadow(stool, 0, 0, 3.1, 2.4);
+  const radio = group(stool, 0, 0.67, 0);
+  radio.scale.setScalar(0.76);
   put(radio, "soft", wood, 0, 0.969, 0, 2.17, 1.54, 1.03);
-  shadow(radio, 0, 0, 3.51, 1.95);
   for (const s of [-1, 1])
     box(radio, wood, 0.72 * s, 0.156, 0, 0.27, 0.32, 0.47);
   box(radio, "#271a19", 0, 1, 0.523, 1.932, 1.244, 0.071);
@@ -841,14 +870,23 @@ export function courtyard(
   ball(radio, light, 0.865, 1.41, 0.617, 0.065);
   target(radio, "radio", 0, 1, 0, 2.36, 2.11, 1.32);
   // Brass coffee service and tray of dates in front of the family.
-  const tray = group(root, -4.67, 0.095, -0.71);
-  tray.rotation.y = 0.33;
+  const service = group(root, 5.75, 0.06, -1.6);
+  service.rotation.y = -0.3;
+  put(service, "metal", "#7f4425", 0, 0.5, 0, 1.95, 0.14, 1.16);
+  put(service, "metal", honey, 0, 0.5, 0, 1.965, 0.034, 1.175);
+  put(service, "metal", wood, 0, 0.36, 0, 1.75, 0.16, 1.0);
+  for (const s of [-1, 1])
+    for (const z of [-1, 1])
+      put(service, "pot", wood, s * 1.25, 0.16, z * 0.55, 0.13, 0.34, 0.13);
+  shadow(service, 0, 0, 5.1, 3.5);
+  const tray = group(service, 0.68, 0.57, 0);
+  tray.scale.setScalar(0.78);
+  tray.rotation.y = 0.2;
   const brass = new T.MeshPhongMaterial({
     color: "#dc9036",
     specular: "#ffde98",
     shininess: 30,
   });
-  shadow(tray, 0, 0, 3.73, 3.55);
   put(tray, "metal", brass, 0, 0.071, 0, 1.33, 0.14, 1.22);
   put(tray, "metal", wood, 0, 0.145, 0, 1.246, 0.029, 1.14);
   const pour = group(tray);
@@ -881,7 +919,8 @@ export function courtyard(
   const stream = group(tray, 0.895, 0.53, 0.116);
   put(stream, "rod", "#b26518", 0, 0.5, 0, 0.033, 1, 0.033);
   stream.visible = false;
-  const dates = group(root, 4.7, 0.144, -0.76);
+  const dates = group(service, -1.12, 0.57, 0.06);
+  dates.scale.setScalar(0.68);
   put(dates, "pot", honey, 0, 0.22, 0, 1.05, 0.46, 1.05, pi);
   for (let j = 0; j < 31; j++) {
     const r = Math.sqrt(j / 31) * 0.88;
@@ -897,7 +936,6 @@ export function courtyard(
       j,
     );
   }
-  shadow(dates, 0, 0, 3, 3);
   if (count >= 8) {
     const lamp = group(root, 0, 8.49, -3.77);
     rod(lamp, wood, [0, 0, 0], [0, 5, 0], 0.032);
@@ -963,11 +1001,10 @@ export function courtyard(
       height: number,
       portrait = false,
     ) {
-      // Cut away the foreground coffee service as the camera passes it.
+      // Close-ups of the family have the seats to themselves.
       familyBack.visible = !portrait || camera.position.z > -5.55;
-      dates.visible = !portrait;
+      service.visible = stool.visible = !portrait;
       consoleTable.visible = !portrait;
-      tray.visible = !portrait && progress < 0.69;
       tvBox.visible = !watching;
       for (const key of keys) key.visible = watching;
       controller.broadcast(channel, clip, watching && !display);

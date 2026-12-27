@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { familyDefaults, config as C, platinumAt, type Wrap } from "../config";
 import Television, { Broadcast } from "./Television";
 import type { StageData } from "./scene";
-import { logoReady, positions, motif, bottleSvg } from "./art";
+import { logoReady, positions, tableFull, motif, bottleSvg } from "./art";
 import { view, type Controls } from "./orbit";
 import {
   ArrowRight,
@@ -112,7 +112,7 @@ export default function Stage(props: StageData) {
             ]
           : [
               look.avatar !== 4 && props.creating,
-              gifts.slice(0, 12).map((g) => [g.id, g.opened]),
+              gifts.slice(0, tableFull).map((g) => [g.id, g.opened]),
               gifts.length,
               props.qualified,
               props.period,
@@ -238,25 +238,27 @@ export default function Stage(props: StageData) {
                 <span className="flatWater">⛲</span>
               )}
             <Flame className="burn" />
-            {positions(Math.min(12, gifts.length)).map(({ x, z, s }, j) => (
-              <button
-                key={gifts[j].id}
-                style={{
-                  left:
-                    50 +
-                    (x * Math.cos(flatAngle) + z * Math.sin(flatAngle)) * 9 +
-                    "%",
-                  top:
-                    47 +
-                    (z * Math.cos(flatAngle) - x * Math.sin(flatAngle)) * 8 +
-                    "%",
-                  width: 16 * s + "%",
-                }}
-                onClick={() => props.select(gifts[j].id)}
-              >
-                <FlatBox g={gifts[j]} />
-              </button>
-            ))}
+            {positions(Math.min(tableFull, gifts.length)).map(
+              ({ x, z, s }, j) => (
+                <button
+                  key={gifts[j].id}
+                  style={{
+                    left:
+                      50 +
+                      (x * Math.cos(flatAngle) + z * Math.sin(flatAngle)) * 9 +
+                      "%",
+                    top:
+                      47 +
+                      (z * Math.cos(flatAngle) - x * Math.sin(flatAngle)) * 8 +
+                      "%",
+                    width: 16 * s + "%",
+                  }}
+                  onClick={() => props.select(gifts[j].id)}
+                >
+                  <FlatBox g={gifts[j]} />
+                </button>
+              ),
+            )}
           </div>
         )}
         {!props.watching &&
