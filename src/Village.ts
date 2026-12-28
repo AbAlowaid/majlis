@@ -9,6 +9,7 @@ export function village(
   leaf: T.BufferGeometry,
   green: T.Material,
   facade: T.Group,
+  switches: { lantern: boolean },
 ) {
   const { box, put, rod, ball, shadow, target } = b,
     night = time === 3;
@@ -226,11 +227,10 @@ export function village(
       );
   let shot = -9,
     stoke = -8,
-    pet = -8,
-    on = true;
+    pet = -8;
   return {
     touch(id: string, t: number) {
-      if (id === "lantern") on = !on;
+      if (id === "lantern") switches.lantern = !switches.lantern;
       if (id === "cannon") shot = t;
       if (id === "fire") stoke = t;
       if (id === "camel") pet = t;
@@ -245,7 +245,7 @@ export function village(
       cloud.position.y = 1.3 + Math.min(d, 1) * 2;
       barrel.position.x = reduce ? 0 : -0.41 * Math.max(0, 1 - d * 3);
       lamp.rotation.z = 0.14 * Math.sin(v * 2);
-      flame.color.set(on ? "#fff193" : "#9f692d");
+      flame.color.set(switches.lantern ? "#fff193" : "#9f692d");
       flames.scale.y =
         1 + 0.15 * Math.sin(v * 9) + 0.6 * Math.max(0, 1 - (t - stoke) / 3);
       fire.intensity = night ? 18 * flames.scale.y + 8 : time === 2 ? 6 : 0;

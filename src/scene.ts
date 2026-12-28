@@ -16,7 +16,16 @@ import { printBox, texture, label, tag, positions, tableFull } from "./art";
 // A new fabric, bottle or ribbon rebuilds its meshes, not the animation clocks.
 const clocks = new WeakMap<
   HTMLCanvasElement,
-  { world: number; pack: number; lid: number; last: number }
+  {
+    world: number;
+    pack: number;
+    lid: number;
+    last: number;
+    door: boolean;
+    lantern: boolean;
+    bright: boolean;
+    smoking: number;
+  }
 >();
 export type StageData = {
   period?: number;
@@ -780,6 +789,10 @@ export function mount(
     pack: 0,
     lid: 1,
     last: stamp,
+    door: false,
+    lantern: true,
+    bright: false,
+    smoking: -10000,
   };
   clocks.set(canvas, clock);
   if (world) clock.pack = 0;
@@ -843,6 +856,7 @@ export function mount(
         hit,
         data.look.avatar !== 4,
         entrance,
+        clock,
       )
     : null;
   if (world) {
@@ -878,8 +892,7 @@ export function mount(
     table.traverse(cast);
     fountain?.traverse(cast);
   }
-  let bright = false,
-    smoking = -10000;
+
   const interaction = orbit(
     canvas,
     cam,
@@ -895,12 +908,12 @@ export function mount(
         return;
       }
       if (id === "light") {
-        bright = !bright;
+        clock.bright = !clock.bright;
         sound("glass");
         return;
       }
       if (id === "incense") {
-        smoking = performance.now();
+        clock.smoking = performance.now();
         sound("smoke");
         return;
       }
@@ -958,9 +971,7 @@ export function mount(
   const resize = new ResizeObserver(size);
   resize.observe(canvas);
   size();
-  const people = Array.from({ length: 6 }, (_, i) =>
-    scene.getObjectByName("relative" + i),
-  );
+  let people = yard?.people ?? [];
   let activeUntil = t0 + 1250;
   const wake = (event: Event) => {
     if (event.type === "pointermove" && !(event as PointerEvent).buttons)
@@ -983,7 +994,7 @@ export function mount(
     if (paused.current || document.hidden) return;
     const active =
       now < activeUntil ||
-      now - smoking < 3500 ||
+      now - clock.smoking < 3500 ||
       interaction.moving() ||
       interaction.portrait.moving ||
       interaction.portrait.selected !== live.current.member;
@@ -996,6 +1007,7 @@ export function mount(
           : 80;
     if (now - prev < interval) return;
     prev = now;
+    if (yard) people = yard.updateFamily(live.current.look);
     const index = live.current.member;
     interaction.frame(
       now,
@@ -1109,11 +1121,12 @@ export function mount(
       }
       if (glow) {
         const pulse =
-          (bright ? 1.78 : 1) + (reduced ? 0 : 0.05 * Math.sin(phase * 4.8));
+          (clock.bright ? 1.78 : 1) +
+          (reduced ? 0 : 0.05 * Math.sin(phase * 4.8));
         glow.scale.setScalar((data.open ? 3 : 2.25) * pulse);
-        glow.material.opacity = bright ? 1 : data.open ? 0.88 : 0.63;
+        glow.material.opacity = clock.bright ? 1 : data.open ? 0.88 : 0.63;
       }
-      const smokePower = Math.max(0, 1 - (now - smoking) / 3400);
+      const smokePower = Math.max(0, 1 - (now - clock.smoking) / 3400);
       smoke.forEach((s, j) => {
         const k = (phase * 0.34 + j / smoke.length) % 1;
         s.position.set(

@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { SiInstagram, SiTiktok, SiX, SiSnapchat } from "react-icons/si";
 import { config as C, familyDefaults, type Look, type Member } from "../config";
+import { outfit } from "./wardrobe";
 const clock = () => {
   const h = new Date().getHours();
   return h < 5 || h >= 20 ? 3 : h < 12 ? 0 : h < 16 ? 1 : 2;
@@ -77,13 +78,67 @@ export function Editor({
       ...look,
       family: list.map((v, j) => (j === i ? { ...v, ...patch } : v)),
     });
-  function field(title: string, key: keyof Member, items: string[]) {
+  const [category, choose] = useState("الشخصية");
+  const clothes = outfit(m, look.region ?? 0),
+    man = m.kind === 0,
+    male = man || m.kind === 2;
+  const tabs = [
+    "الشخصية",
+    "اللبس",
+    ...(m.kind === 1 ? [] : ["الشعر"]),
+    "الغطاء",
+    "الإضافات",
+  ];
+  const tab = tabs.includes(category) ? category : tabs[0];
+  const visibleHair = man
+    ? clothes.head > 2
+    : m.kind === 2
+      ? clothes.head !== 3
+      : clothes.head !== 2;
+  function palette(
+    title: string,
+    key: keyof Member,
+    colors: string[],
+    current = m[key] ?? 0,
+  ) {
+    return (
+      <div className="tones" role="group" aria-label={title}>
+        <span>{title}</span>
+        {colors.map((color, j) => (
+          <button
+            key={j}
+            aria-label={title + " " + (color ? j + 1 : "زي المنطقة")}
+            aria-pressed={current === j}
+            style={{ backgroundColor: color || undefined }}
+            onClick={() => update({ [key]: j })}
+          >
+            {!color && "تلقائي"}
+          </button>
+        ))}
+      </div>
+    );
+  }
+  function field(
+    title: string,
+    key: keyof Member,
+    items: string[],
+    value = m[key] ?? 0,
+  ) {
     return (
       <label>
         {title}
         <select
-          value={m[key]}
-          onChange={(e) => update({ [key]: Number(e.target.value) })}
+          value={value}
+          onChange={(e) => {
+            const v = Number(e.target.value);
+            update(
+              key === "kind"
+                ? { kind: v, hair: 0, head: 0, cut: 0, wear: 0, cover: 0 }
+                : key === "head"
+                  ? { head: v, hair: 0 }
+                  : { [key]: v },
+            );
+          }}
         >
           {items.map((s, j) => (
             <option key={s} value={j}>
@@ -136,41 +191,87 @@ export function Editor({
           </button>
         )}
       </div>
-      <div className="family-fields" key={i}>
-        {field("الشخصية", "kind", C.avatars.slice(0, 4))}
-        {field("اللبس", "dress", [
-          "زي المنطقة",
-          "أبيض",
-          "كحلي",
-          "زيتي",
-          "عنابي",
-          "ذهبي",
-          "أزرق",
-        ])}
-        {field(
-          m.kind === 0 ? "الغترة" : m.kind === 1 ? "الطرحة" : "الشعر",
-          "hair",
-          [
-            ["شماغ", "غترة بيضاء", "شماغ بني"],
-            ["سوداء", "بيج", "عنابية"],
-            ["أسود", "بني", "طاقية"],
-            ["ضفيرتين", "بني", "ربطة"],
-          ][m.kind],
-        )}
-        {field("الإضافة", "extra", ["بدون", "نظارة", "عطر جزل", "إكليل ورد"])}
-      </div>
-      <div className="tones">
-        البشرة{" "}
-        {C.skins.map((s, j) => (
-          <button
-            aria-label={"لون البشرة " + (j + 1)}
-            key={s}
-            style={{ background: s }}
-            aria-pressed={m.skin === j}
-            onClick={() => update({ skin: j })}
-          />
+
+      <div className="region-row wardrobe" aria-label="تعديل الفرد">
+        {tabs.map((t) => (
+          <button key={t} aria-pressed={t === tab} onClick={() => choose(t)}>
+            {t}
+          </button>
         ))}
       </div>
+      {tab === "الشخصية" && (
+        <>
+          <div className="family-fields">
+            {field("الشخصية", "kind", C.avatars.slice(0, 4))}
+            {field("الحجم", "size", C.sizes)}
+          </div>
+          {palette("البشرة", "skin", C.skins)}
+          {palette("العيون", "eyes", C.irises)}
+        </>
+      )}
+      {tab === "اللبس" && (
+        <>
+          <div className="family-fields">
+            {field("طراز اللبس", "style", ["حسب المجلس", ...C.regions])}
+            {male && field("فوق الثوب", "wear", C.wears)}
+          </div>
+          {palette("القماش", "dress", C.fabrics)}
+          {palette("التطريز", "trim", C.trims)}
+        </>
+      )}
+      {tab === "الشعر" && (
+        <>
+          <div className="family-fields">
+            {visibleHair ? (
+              field("التسريحة", "cut", C.cuts[m.kind], clothes.cut)
+            ) : (
+              <button
+                className="line"
+                onClick={() => update({ head: man ? 6 : 1, hair: 0 })}
+              >
+                إظهار الشعر
+              </button>
+            )}
+            {man && field("اللحية", "beard", C.beards)}
+          </div>
+          {(visibleHair || (man && clothes.beard !== 5)) &&
+            palette(
+              "لون الشعر",
+              "tone",
+              C.tones,
+              m.tone ?? (man ? 5 : m.hair === 1 ? 2 : 0),
+            )}
+        </>
+      )}
+      {tab === "الغطاء" && (
+        <>
+          <div className="family-fields">
+            {field(
+              "غطاء الرأس",
+              "head",
+              C.heads[m.kind],
+              m.head === undefined && m.hair ? clothes.head : (m.head ?? 0),
+            )}
+          </div>
+          {!(
+            (man && clothes.head === 6) ||
+            (m.kind >= 2 && clothes.head === 1) ||
+            (m.kind === 3 && clothes.head === 5)
+          ) && palette("لون الغطاء", "cover", C.covers)}
+        </>
+      )}
+      {tab === "الإضافات" && (
+        <div className="family-fields">
+          {field("النظارة", "face", C.faces, clothes.face)}
+          {field("في اليد", "hold", C.holds, clothes.hold)}
+          {field(
+            "الحلي",
+            "jewel",
+            C.jewels,
+            m.jewel ?? (m.extra === 3 ? 4 : 0),
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -123,7 +123,9 @@ function palmFronds() {
   g.computeVertexNormals();
   return g;
 }
+type Switches = { door: boolean; lantern: boolean };
 function house(
+  switches: Switches,
   b: Tools,
   root: T.Group,
   night: boolean,
@@ -484,6 +486,7 @@ function house(
     leaf,
     leafMaterial,
     walls[0],
+    switches,
   );
   palm(root, 3, -23, 10.9);
   palm(root, -3.1, -19.4, 8.52);
@@ -533,12 +536,11 @@ function house(
         2.67,
       );
   }
-  let door = false,
-    angle = 0;
+  let angle = switches.door ? 1.48 : 0;
   return {
     outside,
     toggle() {
-      door = !door;
+      switches.door = !switches.door;
     },
     update(camera: T.Camera, dt: number, reduced: boolean) {
       for (let i = 0; i < walls.length; i++) {
@@ -554,7 +556,8 @@ function house(
         tree.visible = crownPosition.distanceToSquared(camera.position) > 105;
       }
       angle +=
-        ((door ? 1.48 : 0) - angle) * (reduced ? 1 : 1 - Math.exp(-dt * 5));
+        ((switches.door ? 1.48 : 0) - angle) *
+        (reduced ? 1 : 1 - Math.exp(-dt * 5));
       gate.forEach((g, i) => (g.rotation.y = i ? angle : -angle));
     },
   };
@@ -568,6 +571,7 @@ export function courtyard(
   hit: T.Mesh[],
   host: boolean,
   entrance: boolean,
+  switches: Switches,
 ) {
   const night = period === 3,
     region = look.region ?? 0;
@@ -605,7 +609,7 @@ export function courtyard(
   ground.rotation.x = -pi / 2;
   ground.receiveShadow = true;
   root.add(ground);
-  const home = house(b, root, night, region, period);
+  const home = house(switches, b, root, night, region, period);
   const rug = textile(region);
   rug.color.set([0xffffff, 0x8fcaff, 0x86ffc4, 0xffadff, 0xedbc83][region]);
   if (count >= 3) {
@@ -698,7 +702,50 @@ export function courtyard(
   for (const s of [-1, 1]) sofa(8.5 * s, 3, (-pi / 2) * s, 2);
   sofa(0, 10.7, pi, 4);
   shadow(root, 0, 1.1, 11.7, 8.86, 0.086);
-  const family = relatives(root, b, host, entrance, count >= platinumAt, look);
+
+  function buildFamily(current: Look, greet: boolean) {
+    const parent = group(root),
+      targets: T.Mesh[] = [],
+      tools = workshop(targets);
+    const family = relatives(
+      parent,
+      tools,
+      host,
+      greet,
+      count >= platinumAt,
+      current,
+    );
+    tools.finish();
+    hit.push(...targets);
+    return {
+      ...family,
+      remove() {
+        for (const target of targets) {
+          const i = hit.indexOf(target);
+          if (i >= 0) hit.splice(i, 1);
+        }
+        parent.removeFromParent();
+        const mats = new Set<T.MeshLambertMaterial>(),
+          geos = new Set<T.BufferGeometry>();
+        parent.traverse((o) => {
+          if (o instanceof T.InstancedMesh) o.dispose();
+          if (o instanceof T.Mesh) {
+            mats.add(o.material);
+            geos.add(o.geometry);
+          }
+        });
+        mats.forEach((m) => {
+          m.map?.dispose();
+          m.dispose();
+        });
+        geos.forEach((g) => g.dispose());
+      },
+    };
+  }
+  let family = buildFamily(look, entrance),
+    previous = look.family,
+    signature = JSON.stringify(previous);
+
   // A wooden CRT on a low cabinet, turned to the guests. Keep the speaker and tuning controls on
   // the case, so they still read from the side when circling the family.
   const consoleTable = group(root, -6, 0.06, -1.3);
@@ -979,6 +1026,19 @@ export function courtyard(
     lastPour = -4;
   return {
     dispose: controller.dispose,
+    people: family.people,
+    updateFamily(current: Look) {
+      if (previous !== current.family) {
+        previous = current.family;
+        const next = JSON.stringify(previous);
+        if (next !== signature) {
+          family.remove();
+          family = buildFamily(current, false);
+          signature = next;
+        }
+      }
+      return family.people;
+    },
     activate(id: string, time: number) {
       family.touch(id, time);
       if (id === "door") home.toggle();

@@ -499,3 +499,31 @@ main.inside .scenery {
 .google-login:disabled {
   opacity: 0.7;
 }
+
+.family-editor {
+  grid-template-columns: minmax(0, 1fr);
+}
+.family-editor .wardrobe button {
+  font-size: 12px;
+  padding: 4px 6px;
+}
+.family-fields label,
+.family-fields select {
+  min-width: 0;
+}
+.family-editor .tones {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: 7px;
+}
+.tones button {
+  border: 1px solid #63381138;
+}
+.tones button:not(:empty) {
+  width: auto;
+  border-radius: 10px;
+  padding: 0 9px;
+  color: var(--teal);
+  background: #fffaf0;
+  font-size: 12px;
+}

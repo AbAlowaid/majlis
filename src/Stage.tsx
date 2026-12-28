@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { familyDefaults, config as C, platinumAt, type Wrap } from "../config";
+import { config as C, platinumAt, type Wrap } from "../config";
 import Television, { Broadcast } from "./Television";
 import type { StageData } from "./scene";
 import { logoReady, positions, tableFull, motif, bottleSvg } from "./art";
@@ -120,7 +120,6 @@ export default function Stage(props: StageData) {
               look.hair,
               look.outfit,
               look.region ?? 0,
-              look.family ?? familyDefaults,
               open,
               motion,
             ],

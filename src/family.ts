@@ -34,7 +34,7 @@ export function relatives(
     );
     shadow(seated, 0, 0.3, 3.1, 2.65);
     target(seated, "family" + i, 0, 1.89, 0.12, 2.38, 3.84, 1.91);
-    return { ...person, seated };
+    return { ...person, seated, pose: new Float32Array(7) };
   });
   // The cat sits in front of the carpet, across from the fire.
   const home = { x: 3.7, z: 5.3 };
@@ -156,7 +156,10 @@ export function relatives(
     prop = "",
     propAt = -10,
     round = 0;
+  let previous = 0,
+    chase = 0;
   return {
+    people: people.map((p) => p.seated),
     touch(id: string, t: number) {
       if (id.startsWith("family")) {
         who = Number(id.slice(-1));
@@ -172,6 +175,8 @@ export function relatives(
     },
     animate(t: number, reduce: boolean) {
       if (reduce) return;
+      const blend = 1 - Math.exp(-12 * Math.min(0.08, t - previous));
+      previous = t;
       const age = t - last,
         tapped = age >= 0 && age < 4.5,
         reacting = t - propAt < 3.2;
@@ -297,6 +302,11 @@ export function relatives(
           }
           if (tapped && i === lead) wave = Math.max(wave, pulse(age, 1.9));
         }
+        const pose = person.pose;
+        [turn, nod, tilt, lift, wave, bounce, lean].forEach(
+          (target, k) => (pose[k] += (target - pose[k]) * blend),
+        );
+        [turn, nod, tilt, lift, wave, bounce, lean] = pose;
         eyes.scale.y =
           1 - 0.92 * pulse((t + i * 1.97) % (3.2 + i * 0.33), 0.17);
         head.rotation.set(
@@ -323,7 +333,9 @@ export function relatives(
         toy.rotation.z = t * 5;
       }
       const k = Math.min(1, (t - pet) / 1.25);
-      const chase = scene === "cat" && !reacting ? pulse(clock, 4.5) : 0;
+      chase +=
+        ((scene === "cat" && !reacting ? pulse(clock, 4.5) : 0) - chase) *
+        blend;
       under.position.x = cat.position.x = home.x - 1.5 * chase;
       under.position.z = cat.position.z = home.z + 0.35 * chase;
       cat.rotation.y = -0.44 - chase;

@@ -14,14 +14,15 @@ Branch: `majlis-regions`. `main` deploys to production, so merge only finished, 
 - **Layout** (item 6): TV on a cabinet, coffee and dates on one low table, radio on a stool, fountain on the carpet, two-seat side sofas; the fire, crescent lantern and cat sit on the ground in front of a shorter carpet. The phone view is slightly wider.
 - **Gift table**: up to 30 gifts (`tableFull` in `src/art.ts`) all show and can be tapped; older ones are in the gift list only. `tests/table.mjs` checks that every count fits.
 
-10. **TV sound**: while the TV is on, drop courtyard ambience to about 10% (18% when not watching up close) and raise the distant TV level from 52% to about 80%.
-11. **Contact form**: after Google sign-in show it once, marked optional, with a clear one-tap skip that returns to the unfinished gift. Update `needsProfile` in `src/main.tsx` and the privacy text.
-
-## To do
+10. **TV sound**: ambience drops to 10% up close or 18% at a distance. Distant TV retains 80% volume.
+11. **Contact form**: optional after Google sign-in with one-tap return to the draft. Prize recipients can fill it in later.
 
 2. **Editor** (`Editor` in `src/Majlis.tsx`): tabs for character, clothes, hair/beard, head cover, accessories, each with colour swatches. Only show options that apply to the character. `C.fabrics[0]` is now `""` (regional).
 3. **Rebuild only the family** when a trait changes, not the whole scene, so editing never flashes.
-4. **Reset bug**: `animate()` in `src/family.ts` computes poses straight from the clock, so tapping the door, cannon or camel snaps everyone to a new pose. Ease every pose value toward its target. Also keep door, lantern and similar state across scene rebuilds (they reset today).
+4. **Pose continuity**: damped family reactions and cat movement. Door, lamp, incense and lantern state survive scene changes.
+
+## To do
+
 5. **Region architecture**, not just colour. Najd: mud, triangles, stepped crenels. Hijaz: white coral stone, projecting wooden roshan, pierced parapet. East: gypsum, pointed arches, palms, sea. South: stone with slate courses, white quartz, Al-Qatt mural bands, terraced mountains. North: sandstone, black goat-hair tents with sadu, dunes. Region-specific carpet, sofa cloth, bunting, door and ground. Note `textile(style)` only has 3 colours for 5 regions.
 7. **Majlis name sign** on the roof above the door: old bulb marquee, text fitted to short and long names (up to 24 characters), updates live while typing. Move the cannon to about x = 6.3 and keep the chandelier off the sign.
 8. **Surroundings**: near houses against the courtyard walls, denser outer ring, painted panorama cylinders (region and time of day) for depth, soft cloud sprites, ground detail, distant minaret, sea or mountains by region.
