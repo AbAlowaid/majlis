@@ -298,6 +298,9 @@ async function route(req: Request, env: Env) {
     const family = b.family.map((m: RecordRow) => {
       requireOk(m && typeof m === "object");
       return {
+        ...(m.name === undefined || m.name === ""
+          ? {}
+          : { name: clean(m.name, 20) }),
         kind: index(m.kind, C.avatars.slice(0, 4)),
         skin: index(m.skin, C.skins),
         dress: index(m.dress, C.fabrics),

@@ -125,7 +125,7 @@ function palmFronds() {
   g.computeVertexNormals();
   return g;
 }
-type Switches = { door: boolean; lantern: boolean };
+type Switches = { door: boolean };
 function house(
   switches: Switches,
   b: Tools,
@@ -493,7 +493,6 @@ function house(
     leaf,
     leafMaterial,
     walls[0],
-    switches,
   );
   palm(root, 3, -23, 10.9);
   palm(root, -3.1, -19.4, 8.52);
@@ -616,7 +615,7 @@ export function courtyard(
   const rug = textile(region);
   rug.color.set([0xffffff, 0x8fcaff, 0x86ffc4, 0xffadff, 0xedbc83][region]);
   if (count >= 3) {
-    // It ends behind the fire, the lantern and the cat.
+    // It ends behind the fire and the cat.
     box(root, rug, 0, 0.036, -0.65, 14.5, 0.048, 10.5);
     for (let j = -46; j <= 46; j++)
       box(
@@ -734,7 +733,7 @@ export function courtyard(
           geos = new Set<T.BufferGeometry>();
         parent.traverse((o) => {
           if (o instanceof T.InstancedMesh) o.dispose();
-          if (o instanceof T.Mesh) {
+          if (o instanceof T.Mesh || o instanceof T.Sprite) {
             mats.add(o.material);
             geos.add(o.geometry);
           }
@@ -747,9 +746,11 @@ export function courtyard(
       },
     };
   }
+  const wardrobe = (list: Look["family"]) =>
+    JSON.stringify(list, (key, value) => (key === "name" ? undefined : value));
   let family = buildFamily(look, entrance),
     previous = look.family,
-    signature = JSON.stringify(previous);
+    signature = wardrobe(previous);
 
   // A wooden CRT on a low cabinet, turned to the guests. Keep the speaker and tuning controls on
   // the case, so they still read from the side when circling the family.
@@ -1036,12 +1037,12 @@ export function courtyard(
     updateFamily(current: Look) {
       if (previous !== current.family) {
         previous = current.family;
-        const next = JSON.stringify(previous);
+        const next = wardrobe(previous);
         if (next !== signature) {
           family.remove();
           family = buildFamily(current, false);
           signature = next;
-        }
+        } else family.names(previous);
       }
       return family.people;
     },

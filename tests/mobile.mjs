@@ -53,7 +53,8 @@ try {
   await p.goto(base, { waitUntil: "networkidle" });
   await shot(p, "home");
   await button(p, "افتح مجلسك");
-  await p.locator("input").fill("سلمان");
+  await p.getByPlaceholder(C.ui.nameHint).fill("سلمان");
+  await p.locator(".relative-name input").fill("فهد");
   await p.getByText(C.ui.avatar, { exact: true }).click();
   await button(p, "رجل");
   await button(p, "لحية");
@@ -74,6 +75,12 @@ try {
   await close(p);
   await shot(p, "owner");
   await q.goto(link, { waitUntil: "networkidle" });
+  const saved = await (
+    await q.request.get(
+      base + "/api/room/" + new URL(link).pathname.split("/").pop(),
+    )
+  ).json();
+  assert.equal(saved.family[0].name, "فهد");
   await button(q, "حط عطرك");
   await shot(q, "picker");
   for (let i = 1; i < 9; i++) {
@@ -97,7 +104,7 @@ try {
   await q.getByText("افتح مجلسك أنت بعد").waitFor();
   await shot(q, "sent");
   await button(q, "افتح مجلسك أنت بعد");
-  assert.equal(await q.locator("input").inputValue(), "نورة");
+  assert.equal(await q.getByPlaceholder(C.ui.nameHint).inputValue(), "نورة");
   await button(q, "جهّز رابط مجلسي");
   await q.getByLabel("رابط المجلس", { exact: true }).waitFor();
   await p.addInitScript(() => (Date.now = () => 4102444800000));

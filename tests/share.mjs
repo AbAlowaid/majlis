@@ -41,7 +41,7 @@ try {
   await page.screenshot({ path: "qa/public-open.png" });
   await page.goto(url, { waitUntil: "networkidle" });
   await page.getByText("افتح مجلسك", { exact: true }).click();
-  await page.locator("input").fill("تجربة");
+  await page.locator("input").first().fill("تجربة");
   await page.getByText("جهّز رابط مجلسي").click();
   const input = page.getByLabel("رابط المجلس", { exact: true });
   await input.waitFor({ timeout: 9000 });

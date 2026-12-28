@@ -170,7 +170,7 @@ export function Editor({
       <div className="region-row members">
         {list.map((v, j) => (
           <button key={j} onClick={() => pick(j)} aria-pressed={j === i}>
-            {C.avatars[v.kind]} {j + 1}
+            {v.name?.trim() || C.avatars[v.kind]} {j + 1}
           </button>
         ))}
         {list.length < 6 && (
@@ -217,6 +217,15 @@ export function Editor({
             {field("الشخصية", "kind", C.avatars.slice(0, 4))}
             {field("الحجم", "size", C.sizes)}
           </div>
+          <label className="relative-name">
+            اسم الفرد (اختياري، يظهر للزوّار)
+            <input
+              value={m.name ?? ""}
+              maxLength={20}
+              placeholder={C.avatars[m.kind]}
+              onChange={(e) => update({ name: e.target.value.trimStart() })}
+            />
+          </label>
           {palette("البشرة", "skin", C.skins)}
           {palette("العيون", "eyes", C.irises)}
         </>

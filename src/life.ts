@@ -19,7 +19,6 @@ const ease = T.MathUtils.smoothstep;
 function wave(p: Figure, strength: number, t: number) {
   p.arm.rotation.z = p.side * strength * (1.88 + 0.3 * Math.sin(t * 10));
   p.arm.rotation.x = -0.54 * strength;
-  p.drape(strength);
   p.head.rotation.z = -p.side * strength * 0.13;
 }
 function greeting(parent: T.Group, text: string) {
@@ -306,7 +305,7 @@ export function life(
           drummer.root.position.set(
             8 * Math.sin(t * 0.24),
             0.9 + 0.05 * Math.sin(8 * t),
-            19,
+            19.68,
           );
           drummer.root.rotation.y = Math.PI - 0.8 * Math.cos(t * 0.24);
           drummer.arm.rotation.x = -0.25 + 0.32 * Math.sin(t * 8);

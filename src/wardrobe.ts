@@ -17,7 +17,6 @@ export type Cut = {
   wear: number;
   layer: string;
   jewel: number;
-  points?: boolean;
   wrap?: boolean;
   pattern?: "bands" | "asiri" | "nashal" | "sadu";
 };
@@ -34,7 +33,6 @@ const cuts: Cut[][] = [
       wear: 4,
       layer: "#7c2430",
       jewel: 1,
-      points: true,
     },
     {
       dress: "#8c1f33",
@@ -45,7 +43,6 @@ const cuts: Cut[][] = [
       wear: 1,
       layer: "#1f1b26",
       jewel: 2,
-      points: true,
       pattern: "bands",
     },
     {
@@ -57,7 +54,6 @@ const cuts: Cut[][] = [
       wear: 1,
       layer: "#7c2430",
       jewel: 1,
-      points: true,
     },
     {
       dress: "#f2a126",
@@ -134,7 +130,6 @@ const cuts: Cut[][] = [
       wear: 1,
       layer: "#1c1820",
       jewel: 2,
-      points: true,
       pattern: "nashal",
     },
     {
@@ -217,7 +212,6 @@ const cuts: Cut[][] = [
       wear: 5,
       layer: "#4c3126",
       jewel: 1,
-      points: true,
     },
     {
       dress: "#25304e",
@@ -228,7 +222,6 @@ const cuts: Cut[][] = [
       wear: 1,
       layer: "#1b171d",
       jewel: 3,
-      points: true,
       pattern: "sadu",
     },
     {
@@ -250,7 +243,6 @@ const cuts: Cut[][] = [
       wear: 1,
       layer: "#1b171d",
       jewel: 3,
-      points: true,
       pattern: "sadu",
     },
   ],

@@ -12,6 +12,8 @@ import {
 } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Eye,
+  EyeOff,
   AudioLines,
   Rotate3d,
   VolumeX,
@@ -575,6 +577,7 @@ function App() {
       lock(false);
     }
   }
+  const [hidden, hide] = useState(false);
   const invitation = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const node = invitation.current;
@@ -588,7 +591,7 @@ function App() {
     const observe = new ResizeObserver(measure);
     observe.observe(node);
     return () => observe.disconnect();
-  }, [!!room, !!page, tv]);
+  }, [!!room, !!page, tv, hidden]);
   const [greeting, greet] = useState(0);
 
   const [openFailed, failOpen] = useState(false);
@@ -844,6 +847,14 @@ function App() {
         >
           <CircleHelp /> <span>{C.ui.help}</span>
         </button>
+        <button
+          className="round"
+          aria-label={hidden ? "إظهار تفاصيل المجلس" : "إخفاء تفاصيل المجلس"}
+          aria-expanded={!hidden}
+          onClick={() => hide(!hidden)}
+        >
+          {hidden ? <Eye /> : <EyeOff />}
+        </button>
         <button className="share" onClick={() => go(C.ui.sharing)}>
           <Share2 /> <span>{C.ui.share}</span>
         </button>
@@ -854,6 +865,7 @@ function App() {
     <main
       data-period={period}
       className={
+        (hidden && !page ? "exploring " : "") +
         (tv ? "watching " : "") +
         (r.open ? "night " : "") +
         (boom ? "boom " : "") +
@@ -869,7 +881,7 @@ function App() {
         </span>
       )}
       {!page && !tv && toolbar}
-      {!page && (
+      {!page && !hidden && (
         <div ref={invitation} className="invitation">
           <div className="hero">
             {r.season === "eid" && <strong>{season.headline}</strong>}
@@ -1029,6 +1041,7 @@ function App() {
         </button>
       )}
       <Stage
+        exploring={hidden && !page}
         roomName={page === C.ui.create ? name : r.name}
         creating={designing}
         member={designing && portrait ? member : undefined}
@@ -1482,12 +1495,26 @@ function App() {
                 <a
                   className="gold"
                   href={wa(copy.invite + " " + link)}
-                  target="_blank"
                   rel="noreferrer"
                 >
                   <SiWhatsapp />
                   {" " + C.ui.whatsapp}
                 </a>
+                {typeof navigator.share === "function" && (
+                  <Button
+                    cls="line"
+                    click={async () => {
+                      try {
+                        await navigator.share({ text: copy.invite, url: link });
+                      } catch (err) {
+                        if ((err as Error).name !== "AbortError")
+                          await copyText(link);
+                      }
+                    }}
+                  >
+                    <Share2 /> مشاركة من الجهاز
+                  </Button>
+                )}
                 <Button cls="line" click={() => copyText(link)}>
                   <Copy />
                   {" " + C.ui.copyPublic}
@@ -1523,7 +1550,6 @@ function App() {
                       </Button>
                       <a
                         href={wa(C.ui.ownerWarning + " " + privateUrl)}
-                        target="_blank"
                         rel="noreferrer"
                       >
                         {C.ui.saveWa}

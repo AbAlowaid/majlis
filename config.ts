@@ -1,6 +1,7 @@
 export type Season = "ramadan" | "eid";
 export const platinumAt = 30;
 export type Member = {
+  name?: string;
   kind: number;
   skin: number;
   dress: number;
@@ -23,7 +24,7 @@ export type Member = {
 };
 export type Trait = Exclude<
   keyof Member,
-  "kind" | "skin" | "dress" | "hair" | "extra"
+  "name" | "kind" | "skin" | "dress" | "hair" | "extra"
 >;
 export const familyDefaults: Member[] = [0, 2, 3, 1].map((kind, i) => ({
   kind,

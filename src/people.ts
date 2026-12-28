@@ -1325,35 +1325,6 @@ export function figure(
 
   // The arm that waves, then the one that lifts whatever it holds.
   const side = man || girl ? -1 : 1;
-  const tips: { joint: T.Group; rest: number }[] = [];
-  function hangingSleeve(at: T.Object3D, x: number, y: number, z: number) {
-    if (!o.points) return;
-    const joint = group(at, x, y, z),
-      length = kid ? 0.82 : 1.05;
-    // Cut straight at the cuff and drawn down to one long point.
-    put(
-      joint,
-      shell(
-        [
-          [0.015, -1],
-          [0.17, -0.5],
-          [0.2, 0],
-        ],
-        0,
-        12,
-      ),
-      "~" + dress,
-      0,
-      0,
-      0,
-      1,
-      length,
-      0.62,
-    );
-    const rest = Math.sign(x) * 0.62;
-    joint.rotation.z = rest;
-    tips.push({ joint, rest });
-  }
   const hand = side * 0.22;
   const arm = group(root, 0.671 * side, 1.56, 0.085);
   rod(arm, sleeve, [0, 0, 0], [side * 0.294, -0.594, 0.248], 0.247, "pot");
@@ -1384,7 +1355,6 @@ export function figure(
   );
   ball(arm, skin, side * 0.2, -0.77, 0.875, 0.177, 0.155, 0.196);
   ball(arm, skin, side * 0.063, -0.723, 0.878, 0.086, 0.087, 0.144);
-  hangingSleeve(arm, side * 0.24, -0.84, 0.6);
 
   const shoulder = group(root, -side * 0.616, 1.585, 0.02),
     upper = group(shoulder, side * 0.616, -1.585, -0.02);
@@ -1422,7 +1392,6 @@ export function figure(
       -side * 0.735,
     );
   ball(forearm, skin, -side * 0.398, 0.916, 0.882, 0.19);
-  hangingSleeve(forearm, -side * 0.66, 0.77, 0.6);
 
   const grip = -side * 0.408;
   let bottle: T.Group | undefined;
@@ -1548,21 +1517,11 @@ export function figure(
     side,
     bottle,
     kid,
-    /** Keep long sleeve points hanging down while the waving arm turns. */
-    drape(waving: number) {
-      tips.forEach(({ joint, rest }, i) => {
-        joint.rotation.z = i ? rest : rest * (1 - waving) - arm.rotation.z;
-      });
-    },
     /** Swap the folded knees for a robe down to the ground. */
     stand(up: boolean) {
       if (!robe) return;
       lap.visible = !up;
       robe.visible = up;
-      for (const tip of tips) {
-        tip.rest = Math.sign(tip.joint.position.x) * (up ? 0.12 : 0.62);
-        tip.joint.rotation.z = tip.rest;
-      }
     },
   };
 }

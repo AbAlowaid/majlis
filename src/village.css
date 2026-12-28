@@ -527,3 +527,18 @@ main.inside .scenery {
   background: #fffaf0;
   font-size: 12px;
 }
+
+main.exploring:not(.inside) {
+  --land: 100dvh;
+}
+.relative-name {
+  font-size: 13px;
+  display: grid;
+  gap: 4px;
+}
+.members button {
+  max-width: 150px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

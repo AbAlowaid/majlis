@@ -2,6 +2,7 @@ import * as T from "three";
 import { familyDefaults, type Look } from "../config";
 import { group, pi, red, ivory, type Tools } from "./craft";
 import { figure, tailor, floor } from "./people";
+import { texture } from "./art";
 import { outfit } from "./wardrobe";
 
 export function relatives(
@@ -37,7 +38,38 @@ export function relatives(
     );
     shadow(seated, 0, 0.3, 3.1, 2.65);
     target(seated, "family" + i, 0, 1.89, 0.12, 2.38, 3.84, 1.91);
+    const plaque = texture(320, 84, () => {});
+    const map = new T.CanvasTexture(plaque);
+    map.colorSpace = T.SRGBColorSpace;
+    const tag = new T.Sprite(new T.SpriteMaterial({ map, depthWrite: false }));
+    tag.position.y = 4.48;
+    const span = Math.min(
+      2.54,
+      (members.length > 4 ? 1.81 : 2.44) / seated.scale.x,
+    );
+    tag.scale.set(span, span * 0.35, 1);
+    seated.add(tag);
+    let previousName: string | undefined;
+    function rename(value = "") {
+      if (previousName === value) return;
+      previousName = value;
+      tag.visible = !!value;
+      const c = plaque.getContext("2d")!;
+      c.clearRect(0, 0, 320, 84);
+      c.fillStyle = "#39231bea";
+      c.beginPath();
+      c.roundRect(1, 1, 318, 82, 38);
+      c.fill();
+      c.direction = "rtl";
+      c.textAlign = "center";
+      c.font = "bold 53px Noto, sans-serif";
+      c.fillStyle = "#ffedbb";
+      c.fillText(value, 160, 59, 286);
+      map.needsUpdate = true;
+    }
+    rename(m.name);
     return {
+      rename,
       ...person,
       seated,
       x,
@@ -59,8 +91,38 @@ export function relatives(
   ball(cat, cream, 0, 0.563, 0.238, 0.416, 0.548, 0.291);
   const face = group(cat, 0, 1.39, 0.12);
   ball(face, fur, 0, 0, 0, 0.69, 0.615, 0.57);
+  const trail = new T.CatmullRomCurve3(
+    [
+      [home.x, home.z],
+      [1.4, 7.2],
+      [-2, 7.5],
+      [-5.5, 7.4],
+      [-6.65, 6],
+      [-5.9, 4.86],
+      [-5.3, 6.8],
+      [-4, 7.6],
+      [-2.5, 7.16],
+      [1.65, 6.94],
+      [5.65, 6],
+      [6.45, 4.78],
+      [4.36, 4.87],
+    ].map(([x, z]) => new T.Vector3(x, 0, z)),
+    true,
+  );
+  const spot = new T.Vector3(),
+    heading = new T.Vector3();
+  const paws = [group(cat), group(cat)];
   for (const s of [-1, 1]) {
-    ball(cat, cream, 0.251 * s, 0.142, 0.378, 0.195, 0.142, 0.231);
+    ball(
+      paws[s < 0 ? 0 : 1],
+      cream,
+      0.251 * s,
+      0.142,
+      0.378,
+      0.195,
+      0.142,
+      0.231,
+    );
     put(
       face,
       "cone",
@@ -194,8 +256,11 @@ export function relatives(
     propAt = -10,
     round = 0;
   let previous = 0,
-    chase = 0;
+    walk = 0;
   return {
+    names(list = familyDefaults) {
+      people.forEach((p, i) => p.rename(list[i]?.name));
+    },
     people: people.map((p) => p.seated),
     touch(id: string, t: number) {
       if (id.startsWith("family")) {
@@ -212,7 +277,8 @@ export function relatives(
     },
     animate(t: number, reduce: boolean, editing: boolean) {
       if (reduce) return;
-      const blend = 1 - Math.exp(-12 * Math.min(0.08, t - previous));
+      const dt = Math.min(0.08, t - previous),
+        blend = 1 - Math.exp(-12 * dt);
       previous = t;
       const age = t - last,
         tapped = age >= 0 && age < 4.5,
@@ -384,7 +450,6 @@ export function relatives(
           bounce;
         arm.rotation.z = side * wave * (1.68 + 0.29 * Math.sin(t * 12 + i));
         arm.rotation.x = -wave * 0.55;
-        person.drape(Math.min(1, wave));
         shoulder.rotation.x = -0.62 * lift;
         elbow.rotation.x = -shoulder.rotation.x;
         elbow.rotation.z = side * 0.18 * lift;
@@ -399,13 +464,30 @@ export function relatives(
         toy.rotation.z = t * 5;
       }
       const k = Math.min(1, (t - pet) / 1.25);
-      chase +=
-        ((scene === "cat" && !reacting ? pulse(clock, 4.5) : 0) - chase) *
-        blend;
-      under.position.x = cat.position.x = home.x - 1.5 * chase;
-      under.position.z = cat.position.z = home.z + 0.35 * chase;
-      cat.rotation.y = -0.44 - chase;
-      cat.position.y = 0.03 + Math.abs(Math.sin(k * 2 * pi)) * (1 - k) * 0.94;
+      // Walk the open strip between the table and the front sofa, clear of the fire.
+      if (!editing && k === 1) walk += dt;
+      const phase = walk % 40,
+        leg = Math.floor(phase / 20),
+        local = phase % 20;
+      const fraction = T.MathUtils.smoothstep(local, 4, 19),
+        stride = Math.sin(pi * fraction);
+      const progress = (leg + fraction) * 0.5;
+      trail.getPointAt(progress, spot);
+      trail.getTangentAt(progress, heading);
+      under.position.x = cat.position.x = spot.x;
+      under.position.z = cat.position.z = spot.z;
+      const facing = Math.atan2(heading.x, heading.z),
+        delta = facing - cat.rotation.y;
+      cat.rotation.y +=
+        Math.atan2(Math.sin(delta), Math.cos(delta)) * blend * stride;
+      paws.forEach(
+        (paw, i) =>
+          (paw.position.z = 0.18 * stride * Math.sin(walk * 11 + i * pi)),
+      );
+      cat.position.y =
+        0.03 +
+        0.064 * stride * Math.abs(Math.sin(walk * 11)) +
+        Math.abs(Math.sin(k * 2 * pi)) * (1 - k) * 0.94;
       face.rotation.z = 0.13 * Math.sin(t * 1.6) + 0.42 * Math.sin(k * 2 * pi);
       face.rotation.y = 0.29 * Math.sin(t * 0.84);
       tail.rotation.z = 0.35 * Math.sin(t * 3.16);

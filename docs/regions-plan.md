@@ -11,12 +11,12 @@ Branch: `majlis-regions`. `main` deploys to production, so merge only finished, 
 - `tests/shot.mjs`: screenshots by region, time, size and angle.
 - **Characters** (item 1, `src/people.ts`): `figure()` builds one person from `outfit()` and `src/family.ts` uses it for the seated family. All dress shapes, head covers, hair, beards, glasses, held items, jewellery, sizes and eye colours are in. Pass `{ stands: true }` and call `stand(true)` for the floor-length robe; the ground is then `floor` times the scale below the figure.
 - `tests/people.mjs`: builds every wardrobe option, fails if two choices look the same, and saves contact sheets to `qa/`. No server needed.
-- **Layout** (item 6): TV on a cabinet, coffee and dates on one low table, radio on a stool, fountain on the carpet, two-seat side sofas; the fire, crescent lantern and cat sit on the ground in front of a shorter carpet. The phone view is slightly wider.
+- **Layout** (item 6): TV on a cabinet, coffee and dates on one low table, radio on a stool, fountain on the carpet, two-seat side sofas; the fire and cat are in front of the carpet. The only lantern is on the table. The phone view is slightly wider.
 - **Gift table**: up to 30 gifts (`tableFull` in `src/art.ts`) all show and can be tapped; older ones are in the gift list only. `tests/table.mjs` checks that every count fits.
 
 - Item 2. **Editor** (`Editor` in `src/Majlis.tsx`): tabs for character, clothes, hair/beard, head cover, accessories, each with colour swatches. Only show options that apply to the character. `C.fabrics[0]` is now `""` (regional).
 - Item 3. **Family updates**. Trait changes replace the family meshes and hit targets in place, preserving the camera and scenery.
-- Item 4. **Pose continuity**: damped family reactions and cat movement. Door, lamp, incense and lantern state survive scene changes.
+- Item 4. **Pose continuity**: damped family reactions and cat movement. Door, lamp and incense state survive scene changes.
 - Item 5. **Region architecture**, not just colour. Najd: mud, triangles, stepped crenels. Hijaz: white coral stone, projecting wooden roshan, pierced parapet. East: gypsum, pointed arches, palms, sea. South: stone with slate courses, white quartz, Al-Qatt mural bands, terraced mountains. North: sandstone, black goat-hair tents with sadu, dunes. Region-specific carpet, sofa cloth, bunting, door and ground. These are stylised interpretations of the five wardrobe regions, informed by the [Saudi Architecture map](https://architsaudi.dasc.gov.sa/sites/default/files/2025-12/5_250210_Al_Ahsa_Oasis_compressed.pdf#page=4).
 - Item 7. **Majlis name sign** on the roof above the door: old bulb marquee, text fitted to short and long names (up to 24 characters), updates live while typing. The cannon and chandelier flank the sign.
 - Item 8. **Surroundings**: near houses against the courtyard walls, denser outer ring, painted panorama cylinders (region and time of day) for depth, soft cloud sprites, ground detail, distant minaret, sea or mountains by region.
@@ -24,6 +24,14 @@ Branch: `majlis-regions`. `main` deploys to production, so merge only finished, 
 - Item 10. **TV sound**: ambience drops to 10% up close or 18% at a distance. Distant TV retains 80% volume.
 - Item 11. **Contact form**: optional after Google sign-in with one-tap return to the draft. Prize recipients can fill it in later.
 - Item 12. **Verification**. Reviewed all five regional views at 390 × 844 and 1366 × 768 in Chrome, including the east and north reverse views. Checked wardrobe changes, long names, the live roof sign and reduced motion. The browser suites use emulated phones. Google login is mocked and the public sharing flow was exercised locally.
+
+### Courtyard follow-up
+
+- Optional public names for the family, up to 20 characters. The profile API saves them with the wardrobe. Blank names hide the labels.
+- The eye control hides the invitation and centers the camera. Mouse drag stops on release. Zoom, turn and reset are available in the unobstructed view.
+- JZL logo inlaid on the tabletop, short cuffs, a roaming cat and independently timed camel walks inside the camp clearing.
+- WhatsApp links pass the message without a phone number to WhatsApp Web on desktop and the WhatsApp send endpoint on mobile. Device sharing is available where supported. Recipient selection belongs to WhatsApp.
+- Run `node tests/explore.mjs` against the preview and `node tests/animals.mjs` for motion clearance.
 
 ## To do
 

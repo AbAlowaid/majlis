@@ -22,7 +22,6 @@ const { outputFiles } = await build({
         b.finish();
         f.stand(stand);
         f.arm.rotation.z = f.side * wave * 1.7;
-        f.drape(wave);
         return { scene, f };
       }
       // Everything that can be seen: vertices, colours, placements and cloth.

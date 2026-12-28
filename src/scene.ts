@@ -11,7 +11,7 @@ import {
   type Gift,
   type Wrap,
 } from "../config";
-import { printBox, texture, label, tag, positions, tableFull } from "./art";
+import { printBox, texture, mark, tag, positions, tableFull } from "./art";
 
 // A new fabric, bottle or ribbon rebuilds its meshes, not the animation clocks.
 const clocks = new WeakMap<
@@ -22,12 +22,12 @@ const clocks = new WeakMap<
     lid: number;
     last: number;
     door: boolean;
-    lantern: boolean;
     bright: boolean;
     smoking: number;
   }
 >();
 export type StageData = {
+  exploring: boolean;
   roomName: string;
   period?: number;
   creating?: boolean;
@@ -547,7 +547,24 @@ function build(scene: T.Scene, data: StageData) {
         g.addColorStop(1, "#521a12");
         c.fillStyle = g;
         c.fillRect(-512, -512, 1024, 1024);
-        if (!n) label(c, C.title, 0, 45, 125, 580, "#ffbf6990");
+        if (mark.naturalWidth) {
+          const inlay = texture(384, 384, (ctx) => {
+            ctx.drawImage(mark, 0, 0, 384, 384);
+            ctx.globalCompositeOperation = "source-in";
+            const gold = ctx.createLinearGradient(0, 0, 0, 384);
+            gold.addColorStop(0, "#f7bb60");
+            gold.addColorStop(0.48, "#ffe5aa");
+            gold.addColorStop(1, "#c7883b");
+            ctx.fillStyle = gold;
+            ctx.fillRect(0, 0, 384, 384);
+          });
+          c.save();
+          c.scale(1, 1.26);
+          c.shadowColor = "#3c160e";
+          c.shadowOffsetY = 4;
+          c.drawImage(inlay, -194, -194, 388, 388);
+          c.restore();
+        }
         c.strokeStyle = "#efb062";
         for (const r of [355, 395, 410, 476, 489, 503]) {
           c.lineWidth = r === 489 ? 7 : 2;
@@ -791,7 +808,6 @@ export function mount(
     lid: 1,
     last: stamp,
     door: false,
-    lantern: true,
     bright: false,
     smoking: -10000,
   };
@@ -910,6 +926,7 @@ export function mount(
       }
       if (id === "light") {
         clock.bright = !clock.bright;
+        canvas.dataset.lastAction = "light";
         sound("glass");
         return;
       }
@@ -920,7 +937,7 @@ export function mount(
       }
       if (
         yard &&
-        /^(family[0-5]|cannon|lantern|fire|camel|cat|door|window|radio|tv|coffee)$/.test(
+        /^(family[0-5]|cannon|fire|camel|cat|door|window|radio|tv|coffee)$/.test(
           id,
         )
       ) {
@@ -1016,6 +1033,7 @@ export function mount(
       live.current.watching,
       index,
       index !== undefined ? people[index] : undefined,
+      live.current.exploring,
     );
     const closeup = interaction.portrait.progress;
     if (world) {

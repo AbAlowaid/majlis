@@ -9,7 +9,6 @@ export function village(
   leaf: T.BufferGeometry,
   green: T.Material,
   facade: T.Group,
-  switches: { lantern: boolean },
 ) {
   const { box, put, rod, ball, shadow, target } = b,
     night = time === 3;
@@ -94,24 +93,25 @@ export function village(
         7 + (i % 5) * (region === 3 ? 4 : 1.5),
         14,
       );
-  const herd = group(root, 0, 0, 17);
+  const herd = group(root, 0, 0, 17.35);
+  const legs: { joint: T.Group; phase: number }[][] = [[], [], []];
   const heads: T.Group[] = [];
   for (let j = 0; j < 3; j++) {
-    const body = group(herd, j * 4.9 - 4, 0, j % 2),
+    const body = group(herd, (j - 1) * 4.12, 0, (j % 2) * 0.34),
       fur = ["#c77e40", "#f4d19f", "#97522a"][j];
-    body.scale.setScalar(j === 1 ? 0.75 : 1.02);
+    body.scale.setScalar(j === 1 ? 0.69 : 0.84);
     ball(body, fur, 0, 2.22, 0, 1.55, 0.86, 0.71);
     ball(body, fur, -0.28, 2.95, 0, 0.79, 0.67, 0.61);
     for (let s of [-1, 1])
       for (let q of [-1, 1]) {
-        rod(
-          body,
-          fur,
-          [s * 0.97, 2, q * 0.38],
-          [s * 1.06, 0.14, q * 0.43],
-          0.135,
-        );
-        ball(body, wood, s * 1.06, 0.15, q * 0.43, 0.24, 0.14, 0.17);
+        const joint = group(body, s * 0.97, 2, q * 0.38);
+        legs[j].push({
+          joint,
+          phase: (s < 0 ? 0.35 : 0) + (q < 0 ? pi : 0),
+        });
+        rod(joint, fur, [0, 0, 0], [s * 0.09, -1.86, q * 0.05], 0.135);
+        ball(joint, wood, s * 0.09, -1.85, q * 0.05, 0.24, 0.14, 0.17);
+        if (s < 0) continue;
         box(body, trim, 0, 2.41, q * 0.68, 1.31, 0.89, 0.065);
         box(body, honey, 0, 2.15, q * 0.73, 1.31, 0.1, 0.05);
       }
@@ -126,35 +126,8 @@ export function village(
     shadow(body, 0, 0, 4, 2);
     target(body, "camel", 0, 2.35, 0, 3.4, 3, 1.4);
   }
-  const crescent = group(root, 0.19, 0, 5.8),
-    gold = new T.MeshBasicMaterial({ color: "#ffcb55" });
-  put(crescent, "metal", honey, 0, 0.15, 0, 0.77, 0.26, 0.77);
-  rod(crescent, honey, [0, 0.2, 0], [0, 0.7, 0], 0.077);
-  for (let i = -16; i <= 16; i++) {
-    const a = i * 0.124;
-    ball(
-      crescent,
-      gold,
-      -0.81 * Math.cos(a),
-      1.43 + 0.88 * Math.sin(a),
-      0,
-      0.047 + 0.142 * (1 - Math.abs(i) / 17),
-      0.119,
-      0.12,
-    );
-  }
-  const lamp = group(crescent, 0.03, 2.26, 0);
-  rod(lamp, honey, [0, 0, 0], [0, -0.45, 0], 0.024);
-  const flame = new T.MeshBasicMaterial({ color: "#fff396" });
-  put(lamp, "pot", flame, 0, -0.82, 0, 0.32, 0.65, 0.32);
-  for (let i = 0; i < 6; i++) {
-    let x = 0.3 * Math.cos((i * pi) / 3),
-      z = 0.3 * Math.sin((i * pi) / 3);
-    rod(lamp, wood, [x, -1.15, z], [x * 0.74, -0.51, z * 0.74], 0.024);
-  }
-  for (const y of [-0.48, -1.18])
-    put(lamp, "metal", honey, 0, y, 0, 0.34, 0.1, 0.34);
-  target(crescent, "lantern", 0, 1.21, 0, 1.93, 2.5, 1);
+  const gold = new T.MeshBasicMaterial({ color: "#ffcb55" }),
+    flame = new T.MeshBasicMaterial({ color: "#fff396" });
   const gun = group(facade, 6.3, 9.51, -12.97);
   gun.scale.setScalar(1.58);
   box(facade, ivory, 6.3, 9.1, -13, 4.6, 0.86, 2.25);
@@ -245,7 +218,6 @@ export function village(
     pet = -8;
   return {
     touch(id: string, t: number) {
-      if (id === "lantern") switches.lantern = !switches.lantern;
       if (id === "cannon") shot = t;
       if (id === "fire") stoke = t;
       if (id === "camel") pet = t;
@@ -259,12 +231,28 @@ export function village(
       );
       cloud.position.y = 1.3 + Math.min(d, 1) * 2;
       barrel.position.x = reduce ? 0 : -0.41 * Math.max(0, 1 - d * 3);
-      lamp.rotation.z = 0.14 * Math.sin(v * 2);
-      flame.color.set(switches.lantern ? "#fff193" : "#9f692d");
       flames.scale.y =
         1 + 0.15 * Math.sin(v * 9) + 0.6 * Math.max(0, 1 - (t - stoke) / 3);
       fire.intensity = night ? 18 * flames.scale.y + 8 : time === 2 ? 6 : 0;
-      herd.position.x = 4 * Math.sin(v * 0.18);
+      // Turn in place between short walks. Keep even the muzzle inside the tent posts.
+      heads.forEach((neck, i) => {
+        const body = neck.parent!,
+          phase = (v + i * 0.57) % 24,
+          dir = phase < 12 ? 1 : -1,
+          step = phase % 12;
+        const progress = T.MathUtils.smoothstep(step, 0, 8);
+        body.position.x = (i - 1) * 4.12 + dir * (progress * 2 - 1) * 0.83;
+        const turn = T.MathUtils.smoothstep(step, 8, 12);
+        body.rotation.y = (dir === 1 ? 0 : pi) + pi * turn;
+        const moving = reduce
+          ? 0
+          : Math.sin(pi * Math.min(1, step / 8)) + 0.68 * Math.sin(pi * turn);
+        legs[i].forEach(({ joint, phase }) => {
+          const gait = v * 2.7 + i * 1.8 + phase;
+          joint.rotation.z = 0.116 * moving * Math.sin(gait);
+          joint.position.y = 2 + 0.12 * moving * Math.max(0, Math.cos(gait));
+        });
+      });
       heads.forEach(
         (n, i) =>
           (n.rotation.z =

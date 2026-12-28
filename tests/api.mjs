@@ -95,6 +95,7 @@ test("server lock, sender attribution, moderation, owner rights and actual sched
   const dressed = [
     {
       ...family[0],
+      name: "سلمان",
       style: 5,
       head: 4,
       cover: 10,
@@ -119,6 +120,12 @@ test("server lock, sender attribution, moderation, owner rights and actual sched
     400,
   );
   await request("profile/" + id, { family, region: 7 }, secret, 400);
+  await request(
+    "profile/" + id,
+    { family: [{ ...family[0], name: "<invalid>" }], region: 0 },
+    secret,
+    400,
+  );
   const { claim } = await request("send/" + id, gift);
   const next = await request("create", { ...look, claim });
   for (const auth of ["", secret, next.secret]) {

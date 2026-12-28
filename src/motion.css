@@ -177,3 +177,10 @@ main .family-fields select:focus-visible {
     scroll-behavior: auto !important;
   }
 }
+
+main.exploring .orbit-controls {
+  top: auto;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+}

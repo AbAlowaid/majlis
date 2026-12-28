@@ -26,7 +26,7 @@ export function texture(
   return a;
 }
 // The catalog has a fixed set of motifs. Reuse their painted surfaces between scenes.
-const mark = new Image();
+export const mark = new Image();
 mark.src = C.logo;
 export const logoReady = mark.decode().catch(() => {});
 const prints: HTMLCanvasElement[] = [];

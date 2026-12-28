@@ -95,6 +95,7 @@ export function orbit(
     tv = watching,
     index?: number,
     person?: T.Object3D,
+    exploring = false,
   ) {
     const selected = index !== undefined && !!person;
     if (selected !== (active !== pose) || portrait.selected !== index) spin = 0;
@@ -154,7 +155,8 @@ export function orbit(
         height = canvas.clientHeight;
       const landscape = height <= 520 && width > height;
       const offsetX =
-        (wide && !tour ? 0.163 : 0) * (1 - k) + (landscape ? 0.19 : 0) * k;
+        (wide && !tour && !exploring ? 0.163 : 0) * (1 - k) +
+        (landscape ? 0.19 : 0) * k;
       const offsetY = (landscape ? 0 : Math.min(0.145, 75 / height)) * k;
       if (offsetX || offsetY)
         cam.setViewOffset(
@@ -215,18 +217,28 @@ export function orbit(
     start += Math.hypot(deltaX, deltaY);
     if (start < 5) return;
     sliding = true;
-    const dx =
-      (-deltaX * Math.PI * 1.55) /
-      Math.max(320, Math.min(canvas.clientWidth, 780));
+    const mouse = e.pointerType === "mouse";
+    const dx = mouse
+      ? (-deltaX * 2 * Math.PI) /
+        Math.max(1150, canvas.clientWidth) /
+        Math.max(1, goal.scale)
+      : (-deltaX * Math.PI * 1.55) /
+        Math.max(320, Math.min(canvas.clientWidth, 780));
     goal.yaw += dx;
-    tilt(deltaY * 0.005);
-    spin = reduce
-      ? 0
-      : T.MathUtils.clamp(
-          dx / Math.max(10, e.timeStamp - lastMove),
-          -0.004,
-          0.004,
-        );
+    tilt(
+      deltaY *
+        (mouse
+          ? 2.2 / Math.max(620, canvas.clientHeight) / Math.max(1, goal.scale)
+          : 0.005),
+    );
+    spin =
+      reduce || mouse
+        ? 0
+        : T.MathUtils.clamp(
+            dx / Math.max(10, e.timeStamp - lastMove),
+            -0.004,
+            0.004,
+          );
     lastMove = e.timeStamp;
   };
   canvas.onpointercancel = (e) => {
@@ -262,7 +274,21 @@ export function orbit(
   };
   canvas.onwheel = (e) => {
     e.preventDefault();
-    if (!watching) zoom(Math.exp(-e.deltaY * 0.0013));
+    if (!watching)
+      zoom(
+        Math.exp(
+          -T.MathUtils.clamp(
+            e.deltaY *
+              (e.deltaMode === 1
+                ? 16
+                : e.deltaMode === 2
+                  ? canvas.clientHeight
+                  : 1),
+            -150,
+            150,
+          ) * 0.0013,
+        ),
+      );
   };
   canvas.ondblclick = () => {
     if (!watching) reset();

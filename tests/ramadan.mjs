@@ -21,7 +21,7 @@ try {
   await scene.waitFor();
   await p.waitForTimeout(1250);
   for (const [x, y, id] of [
-    [200, 430, "lantern"],
+    [273, 338, "light"],
     [296, 98, "cannon"],
     [165, 275, "family1"],
   ]) {

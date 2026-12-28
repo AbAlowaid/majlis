@@ -38,7 +38,10 @@ export const storage = {
 export const url = (id: string) =>
   new URL("/m/" + id, C.domain || location.origin).href;
 export const wa = (text: string) =>
-  "https://wa.me/?text=" + encodeURIComponent(text);
+  (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))
+    ? "https://api.whatsapp.com/send?text="
+    : "https://web.whatsapp.com/send?text=") + encodeURIComponent(text);
 export function download(blob: Blob, name: string) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
