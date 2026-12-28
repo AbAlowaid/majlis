@@ -14,6 +14,9 @@ Branch: `majlis-regions`. `main` deploys to production, so merge only finished, 
 - **Layout** (item 6): TV on a cabinet, coffee and dates on one low table, radio on a stool, fountain on the carpet, two-seat side sofas; the fire, crescent lantern and cat sit on the ground in front of a shorter carpet. The phone view is slightly wider.
 - **Gift table**: up to 30 gifts (`tableFull` in `src/art.ts`) all show and can be tapped; older ones are in the gift list only. `tests/table.mjs` checks that every count fits.
 
+10. **TV sound**: while the TV is on, drop courtyard ambience to about 10% (18% when not watching up close) and raise the distant TV level from 52% to about 80%.
+11. **Contact form**: after Google sign-in show it once, marked optional, with a clear one-tap skip that returns to the unfinished gift. Update `needsProfile` in `src/main.tsx` and the privacy text.
+
 ## To do
 
 2. **Editor** (`Editor` in `src/Majlis.tsx`): tabs for character, clothes, hair/beard, head cover, accessories, each with colour swatches. Only show options that apply to the character. `C.fabrics[0]` is now `""` (regional).
@@ -23,8 +26,7 @@ Branch: `majlis-regions`. `main` deploys to production, so merge only finished, 
 7. **Majlis name sign** on the roof above the door: old bulb marquee, text fitted to short and long names (up to 24 characters), updates live while typing. Move the cannon to about x = 6.3 and keep the chandelier off the sign.
 8. **Surroundings**: near houses against the courtyard walls, denser outer ring, painted panorama cylinders (region and time of day) for depth, soft cloud sprites, ground detail, distant minaret, sea or mountains by region.
 9. **Life**: visitors enter by the door, greet, sometimes sit, then leave; neighbours open a window and wave; the cat wanders; a child chases a lamb; a child fetches water; an adult pours coffee; children play with camels and sheep outside; night drummer; kite; fireworks after the cannon; short speech bubbles. Everyone returns to their seat when editing starts. Respect reduced motion.
-10. **TV sound**: while the TV is on, drop courtyard ambience to about 10% (18% when not watching up close) and raise the distant TV level from 52% to about 80%.
-11. **Contact form**: after Google sign-in show it once, marked optional, with a clear one-tap skip that returns to the unfinished gift. Update `needsProfile` in `src/main.tsx` and the privacy text.
+
 12. **Tests**: tap positions in `tests/ramadan.mjs`, `gestures.mjs`, `opening.mjs` and `television.mjs` follow the layout, so update them when anything moves. Review all 5 regions on phone and desktop.
 
 ## Regional dress sources

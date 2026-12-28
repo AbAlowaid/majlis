@@ -98,7 +98,7 @@ export function Broadcast({
               if (!document.hidden) target.playVideo();
               nearVolume.current = target.getVolume() ?? 100;
               if (!latest.current.watching)
-                target.setVolume(Math.round(nearVolume.current * 0.52));
+                target.setVolume(Math.round(nearVolume.current * 0.8));
               if (document.hidden) target.pauseVideo();
             },
             onStateChange({ data }) {
@@ -156,7 +156,7 @@ export function Broadcast({
     if (!p) return;
     if (!watching) nearVolume.current = p.getVolume();
     p.setVolume(
-      watching ? nearVolume.current : Math.round(nearVolume.current * 0.52),
+      watching ? nearVolume.current : Math.round(nearVolume.current * 0.8),
     );
   }, [watching]);
   useEffect(() => {

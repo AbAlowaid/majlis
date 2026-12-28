@@ -34,9 +34,11 @@ export function AccountForm({
   account: a,
   draft,
   done,
+  skip,
 }: {
   account: Account;
   draft?: Draft;
+  skip?: () => void;
   done: () => Promise<void>;
 }) {
   const el = useRef<HTMLDivElement>(null),
@@ -105,9 +107,20 @@ export function AccountForm({
             }
           }}
         >
-          <b>بياناتك لدى جزل</b>
+          <b>{skip ? "بيانات التواصل (اختياري)" : "بياناتك لدى جزل"}</b>
+          {skip && (
+            <button
+              type="button"
+              className="line"
+              disabled={busy}
+              onClick={skip}
+            >
+              تخطّي ومتابعة
+            </button>
+          )}
           <small>
-            لإدارة المشاركة والتواصل بخصوص الجائزة. رقمك ومدينتك ما تظهر للزوّار.
+            تقدر تضيفها من حسابي وقت استلام الجائزة. رقمك ومدينتك ما تظهر
+            للزوّار.
           </small>
           <label>
             الاسم
@@ -133,13 +146,12 @@ export function AccountForm({
             />
           </label>
           <label>
-            المدينة
+            المدينة (اختياري)
             <input
               name="city"
               autoComplete="address-level2"
               defaultValue={p?.city}
               maxLength={50}
-              required
             />
           </label>
           <label className="consent">

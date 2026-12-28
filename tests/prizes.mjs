@@ -13,7 +13,7 @@ try {
   p.setDefaultTimeout(8000);
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
-  const origin = "http://localhost:8000";
+  const origin = process.env.URL || "http://localhost:8000";
   const base = await (await p.request.get(origin + "/api/home")).json();
   const account = {
     client: "fake",

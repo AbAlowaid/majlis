@@ -435,7 +435,10 @@ function App() {
     () => notify(C.ui.radioError),
   );
   useEffect(() => startAmbience((active) => mute(!active)), []);
-  useEffect(() => mixRadio(radio.active), [radio.active]);
+  useEffect(
+    () => mixRadio(radio.active, powered, tv),
+    [radio.active, powered, tv],
+  );
   function openTV() {
     radio.pause();
     resumeRadio.current = false;
@@ -794,12 +797,12 @@ function App() {
   const challengeEl = (
     <Challenge site={r.sitekey} token={verify} reset={reset} />
   );
-  const needsProfile = r.account && !r.account.participant;
+  const needsProfile = r.account && !r.account.signed;
   const verified = (!r.sitekey || !!challenge) && !needsProfile;
   const identity =
     r.account && needsProfile ? (
       <Button cls="gold" click={() => go("تأكيد المشاركة")}>
-        {r.account.signed ? "أكمل بياناتك" : "متابعة بحساب Google"}
+        متابعة بحساب Google
         <ChevronLeft size={18} />
       </Button>
     ) : (
@@ -1760,6 +1763,7 @@ function App() {
                   </Button>
                 ) : (
                   <AccountForm
+                    skip={() => go(resumePage.current)}
                     draft={progress}
                     account={r.account}
                     done={async () => {
@@ -1774,13 +1778,16 @@ function App() {
                     }}
                   />
                 )}
-                <Button cls="line" click={() => go(resumePage.current)}>
-                  رجوع
-                </Button>
+                {!r.account.signed && (
+                  <Button cls="line" click={() => go(resumePage.current)}>
+                    رجوع
+                  </Button>
+                )}
               </>
             )}
             {page === accountPage && r.account && (
               <AccountForm
+                skip={!r.account.participant ? () => go() : undefined}
                 draft={progress}
                 key={String(r.account.signed)}
                 account={r.account}
@@ -1802,10 +1809,11 @@ function App() {
               <>
                 <p>{C.ui.privacyContent}</p>
                 <p>
-                  نستخدم معرّف حساب Google لمنع تكرار الهدايا. الاسم ورقم الجوال
-                  والمدينة محفوظة لدى جزل لإدارة المشاركة والتحقق من طلبات
-                  الجوائز. التواصل التسويقي اختياري، وتقدر تلغي موافقتك من
-                  حسابي. لطلب حذف البيانات تواصل مع {C.contact.email}.
+                  نستخدم معرّف حساب Google لمنع تكرار الهدايا. بيانات التواصل
+                  اختيارية لإرسال هدية أو فتح مجلس. نحتاج الاسم والجوال لاستلام
+                  الجائزة، والمدينة اختيارية. رقمك ومدينتك ما تظهر للزوّار.
+                  التواصل التسويقي اختياري، وتقدر تلغي موافقتك من حسابي. لطلب
+                  حذف البيانات تواصل مع {C.contact.email}.
                 </p>
                 <p>{C.ui.privacyKey}</p>
                 <p>{C.ui.privacyTracker}</p>

@@ -5,9 +5,17 @@ const b = await chromium.launch({
   args: ["--enable-unsafe-swiftshader"],
 });
 try {
-  const p = await b.newPage();
+  const p = await b.newPage(
+    process.env.MOBILE
+      ? {
+          viewport: { width: 390, height: 844 },
+          isMobile: true,
+          hasTouch: true,
+        }
+      : {},
+  );
   const base = "https://majlisjzl.vercel.app",
-    local = "http://localhost:8000";
+    local = process.env.URL || "http://localhost:8000";
   const room = await (await p.request.get(local + "/api/home")).json();
   const account = {
     client: "example.apps.googleusercontent.com",
@@ -46,7 +54,7 @@ try {
       );
       attempts++;
       account.signed = true;
-      account.participant = { name: "زائر" };
+      if (!process.env.SKIP) account.participant = { name: "زائر" };
       return route.fulfill({ json: {} });
     }
     if (u.pathname === "/api/home")
@@ -75,6 +83,10 @@ try {
   await p.locator(".panel input").first().fill("جزل");
   await p.locator(".panel>.gold").last().click();
   await p.locator(".google-login").click();
+  if (process.env.SKIP) {
+    await p.getByText("تخطّي ومتابعة").click();
+    await p.locator(".panel>.gold").last().waitFor();
+  }
   await p.locator("textarea").waitFor({ timeout: 13000 });
   assert.equal(await p.locator("textarea").inputValue(), "هدية خاصة");
   assert.equal(await p.locator(".panel input").first().inputValue(), "جزل");

@@ -74,10 +74,14 @@ function fade(node: GainNode, target: number, time: number) {
   node.gain.cancelScheduledValues(now);
   node.gain.setTargetAtTime(target, now, time);
 }
-export function mixRadio(on: boolean) {
+export function mixRadio(on: boolean, tv = false, watching = false) {
   reciting = on;
   if (!air || !effects) return;
-  fade(air, on ? 0.47 : 1, on ? 0.14 : 0.48);
+  fade(
+    air,
+    on ? 0.47 : tv ? (watching ? 0.1 : 0.18) : 1,
+    on || tv ? 0.14 : 0.48,
+  );
   fade(effects, on ? 0 : 1, 0.06);
   if (on) for (const source of playing) source.stop(ctx!.currentTime + 0.16);
 }
