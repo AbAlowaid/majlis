@@ -74,7 +74,7 @@ export function orbit(
       const wide =
         aspect > 1.1 && !matchMedia("(max-aspect-ratio:11/10)").matches;
       cam.fov = T.MathUtils.radToDeg(
-        2 * Math.atan(Math.max(wide ? 0.452 : 0.5, 0.488 / aspect)),
+        2 * Math.atan(Math.max(wide ? 0.49 : 0.5, 0.488 / aspect)),
       );
       cam.clearViewOffset();
       if (wide && !tour)

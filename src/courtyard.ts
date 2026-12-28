@@ -1,3 +1,4 @@
+import { landscape, parapet, palettes, windowFrame, marquee } from "./regions";
 import { village } from "./Village";
 import type { Look } from "../config";
 import * as T from "three";
@@ -23,9 +24,9 @@ import { texture } from "./art";
 function textile(style: number) {
   const map = new T.CanvasTexture(
     texture(512, 512, (c) => {
-      c.fillStyle = ["#6d1824", "#2a4142", "#9a4429"][style];
+      c.fillStyle = palettes[style][0];
       c.fillRect(0, 0, 512, 512);
-      const gold = "#db8d4f",
+      const gold = palettes[style][2],
         ivory = "#fec489",
         dark = "#291421";
       function diamond(x: number, y: number, d: number, color: string) {
@@ -147,6 +148,14 @@ function house(
       c.fillStyle = i % 2 ? "#fff3c530" : "#85441b20";
       c.fillRect(rnd() * 512, rnd() * 512, 1 + rnd() * 3, 1 + rnd() * 2);
     }
+    if (region === 3)
+      for (let row = 0; row < 15; row++)
+        for (let col = 0; col < 10; col++) {
+          c.fillStyle = ["#34293158", "#eee5c637", "#39262627"][
+            (row * 7 + col) % 3
+          ];
+          c.fillRect(col * 64 - (row % 2) * 32, row * 36, 62, 34);
+        }
     for (let j = 0; j < 9; j++) {
       c.fillStyle = "#b06c2912";
       c.fillRect(0, j * 64, 512, 2);
@@ -246,6 +255,10 @@ function house(
       box(o, mud, x, y + h / 2, z, w, h, 1.1);
       box(o, "#cb8044", x, y + h - 0.51, z + 0.54, w, 0.19, 0.2);
       box(o, ivory, x, y + h, z, w + 0.012, 0.24, 1.28);
+      if (region !== 0) {
+        parapet(o, b, region, x, w, y + h, h);
+        return;
+      }
       const steps = Math.max(2, Math.floor(w / 2.2));
       for (let j = 0; j < steps; j++) {
         const px = x + ((j + 0.5) / steps - 0.5) * w;
@@ -326,7 +339,7 @@ function house(
             for (const a of [0, pi / 4])
               box(
                 hinge,
-                k % 2 ? "#9e402a" : "#a34224",
+                palettes[region][k],
                 x,
                 y + 0.61,
                 0.122,
@@ -336,7 +349,7 @@ function house(
                 0,
                 a,
               );
-            for (let t = 0; t < 8; t++)
+            for (let t = 0; t < 8; t += region === 0 ? 1 : 2)
               box(
                 hinge,
                 t % 2 ? honey : ivory,
@@ -381,28 +394,7 @@ function house(
       if (!back) {
         const x = s * 6.41,
           y = front ? 4.415 : 2.7;
-        if (region === 1 || region === 2) {
-          const paint = region === 1 ? "#206572" : "#497142";
-          for (let j = -6; j <= 6; j++)
-            box(o, paint, x + j * 0.27, y, z + 1.43, 0.118, 4.2, 0.3);
-          for (let h of [-2, -1, 1, 2])
-            box(o, paint, x, y + h, z + 1.5, 3.84, 0.24, 0.54);
-        }
-        if (region === 3 || region === 4)
-          for (let j = -9; j <= 9; j++)
-            for (let row = 0; row < 2; row++)
-              box(
-                o,
-                [red, teal, ivory, honey][(j + 10 + row) % 4],
-                x + j * 0.51,
-                H - 0.6 - row * 0.46,
-                z + 0.62,
-                0.34,
-                0.34,
-                0.12,
-                0,
-                pi / 4,
-              );
+        windowFrame(o, b, region, x, y);
         box(o, ivory, x, y, z + 0.64, 3.05, 3.45, 0.28);
         box(o, wood, x, y, z + 0.837, 2.76, 3.14, 0.23);
         box(o, "#4e291e", x, y, z + 0.963, 2.45, 2.81, 0.09);
@@ -462,7 +454,7 @@ function house(
         put(
           o,
           "flag",
-          [red, teal, honey, "#18756c", "#d36733"][j % 5],
+          palettes[region][j % 5],
           x,
           y - 0.355,
           z1,
@@ -522,23 +514,11 @@ function house(
       pi,
     );
 
-  for (let j = 0; j < 12; j++) {
-    const a = (j * pi) / 6;
-    for (let i = -1; i <= 1; i++)
-      ball(
-        root,
-        "#fff4d9",
-        Math.cos(a) * 43 + i * 2,
-        13.5 + Math.sin(j * 13) * 5 - (i ? 1 : 0),
-        Math.sin(a) * 43,
-        2.8,
-        i ? 1 : 2.2,
-        2.67,
-      );
-  }
+  landscape(root, b, region, period);
   let angle = switches.door ? 1.48 : 0;
   return {
     outside,
+    sign: marquee(walls[0], b, region),
     toggle() {
       switches.door = !switches.door;
     },
@@ -604,11 +584,18 @@ export function courtyard(
   scene.add(sky);
   const ground = new T.Mesh(
     new T.PlaneGeometry(110, 110),
-    new T.MeshLambertMaterial({ color: "#f1c991" }),
+    new T.MeshLambertMaterial({
+      color: ["#f1c991", "#efddc5", "#e3d6ad", "#a69381", "#d79e69"][region],
+    }),
   );
   ground.rotation.x = -pi / 2;
   ground.receiveShadow = true;
   root.add(ground);
+  for (let i = -6; i <= 6; i++) {
+    const line = region === 4 ? "#bd8054" : "#927351";
+    box(root, line, i * 2, 0.003, 0, 0.018, 0.005, 26);
+    box(root, line, 0, 0.003, i * 2, 26, 0.005, 0.018);
+  }
   const home = house(switches, b, root, night, region, period);
   const rug = textile(region);
   rug.color.set([0xffffff, 0x8fcaff, 0x86ffc4, 0xffadff, 0xedbc83][region]);
@@ -644,9 +631,11 @@ export function courtyard(
       for (let i = 0; i < 5; i++) {
         c.save();
         c.translate(i * 64, y);
-        c.rotate(pi / 4);
+        c.rotate(region === 1 ? 0 : pi / 4);
         for (const [idx, r] of [22, 16, 12, 6].entries()) {
-          c.fillStyle = ["#351522", "#ffe2a2", "#9f2c24", "#fff4bf"][idx];
+          c.fillStyle = ["#351522", "#ffe2a2", palettes[region][2], "#fff4bf"][
+            idx
+          ];
           c.fillRect(-r, -r, 2 * r, 2 * r);
         }
         c.restore();
@@ -659,7 +648,7 @@ export function courtyard(
     const backrest = group(o);
     for (let j = 0; j < n; j++) {
       const dx = (j - (n - 1) * 0.5) * 2.87;
-      put(o, "soft", "#971c24", dx, 0.37, 0, 2.91, 0.6, 2.76);
+      put(o, "soft", palettes[region][0], dx, 0.37, 0, 2.91, 0.6, 2.76);
       put(backrest, "soft", woven, dx, 1.287, -1.15, 2.84, 1.931, 0.573, -0.14);
       box(o, woven, dx, 0.323, 1.38, 2.868, 0.41, 0.047);
       for (const y of [0.161, 0.542])
@@ -984,7 +973,7 @@ export function courtyard(
     );
   }
   if (count >= 8) {
-    const lamp = group(root, 0, 8.49, -3.77);
+    const lamp = group(root, -4.4, 7.36, -4.87);
     rod(lamp, wood, [0, 0, 0], [0, 5, 0], 0.032);
     put(lamp, "ring", honey, 0, 0, 0, 0.961, 0.961, 0.449, pi / 2);
     const flame = new T.MeshBasicMaterial({ color: "#fff5a7" });
@@ -1026,6 +1015,7 @@ export function courtyard(
     lastPour = -4;
   return {
     dispose: controller.dispose,
+    sign: home.sign,
     people: family.people,
     updateFamily(current: Look) {
       if (previous !== current.family) {

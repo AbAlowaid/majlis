@@ -17,11 +17,11 @@ export function village(
     trim = [teal, "#34597a", "#3f794c", "#91243b", "#67242c"][region];
   const lit = new T.MeshBasicMaterial({ color: night ? "#ffbc62" : "#653b2d" });
   // Crenellated roof lines and projecting wooden screens.
-  for (let j = 0; j < 24; j++) {
-    const a = (j * pi) / 12,
+  for (let j = 0; j < 32; j++) {
+    const a = (j * pi) / 16,
       h = 5 + ((j * 7) % 9) + [1, 4, 0, 2, 0][region],
       r = 30 + (j % 3) * 4;
-    if (j === 6 || j === 7 || j === 5) continue;
+    if (j >= 5 && j <= 11) continue;
     const x = Math.cos(a) * r,
       z = Math.sin(a) * r,
       rot = -a - pi / 2;
@@ -61,6 +61,7 @@ export function village(
       z = 22 + ((i * i) % 5);
     put(root, "rod", wood, x, 4, z, 0.32, 8, 0.32);
     put(root, leaf, green, x, 8, z, 0.93, 1, 0.93, 0, i);
+    if (region === 2 || region === 3 || region === 4) continue;
     box(root, "#80983d", x, 0.1, 31, 3, 0.28, 12);
     for (let n = -1; n <= 1; n++)
       box(root, "#486332", x + n, 0.38, 31, 0.65, 0.55, 11);
@@ -69,16 +70,17 @@ export function village(
   }
   for (let y of [0.6, 1.3]) box(root, wood, 0, y, 20, 38, 0.14, 0.16);
   for (let i = 0; i < 15; i++)
-    ball(
-      root,
-      region === 3 ? "#606c4d" : "#bd8a66",
-      Math.cos(i * 2.4) * 47,
-      0,
-      Math.sin(i * 2.4) * 47,
-      17,
-      7 + (i % 5) * (region === 3 ? 4 : 1.5),
-      14,
-    );
+    if (region !== 2 || Math.sin(i * 2.4) < 0.65)
+      ball(
+        root,
+        region === 3 ? "#606c4d" : "#bd8a66",
+        Math.cos(i * 2.4) * 47,
+        0,
+        Math.sin(i * 2.4) * 47,
+        17,
+        7 + (i % 5) * (region === 3 ? 4 : 1.5),
+        14,
+      );
   const herd = group(root, 0, 0, 17);
   const heads: T.Group[] = [];
   for (let j = 0; j < 3; j++) {
@@ -140,10 +142,10 @@ export function village(
   for (const y of [-0.48, -1.18])
     put(lamp, "metal", honey, 0, y, 0, 0.34, 0.1, 0.34);
   target(crescent, "lantern", 0, 1.21, 0, 1.93, 2.5, 1);
-  const gun = group(facade, 4.62, 9.51, -12.97);
+  const gun = group(facade, 6.3, 9.51, -12.97);
   gun.scale.setScalar(1.58);
-  box(facade, ivory, 4.62, 9.1, -13, 4.6, 0.86, 2.25);
-  box(facade, wood, 4.62, 9.5, -13, 4.72, 0.14, 2.31);
+  box(facade, ivory, 6.3, 9.1, -13, 4.6, 0.86, 2.25);
+  box(facade, wood, 6.3, 9.5, -13, 4.72, 0.14, 2.31);
   box(gun, wood, -0.33, 0.5, 0, 1.9, 0.28, 0.8);
   rod(gun, wood, [-1.57, 0.09, 0], [0, 0.68, 0], 0.16);
   gun.rotation.y = -0.49;

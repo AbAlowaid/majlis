@@ -1029,6 +1029,7 @@ function App() {
         </button>
       )}
       <Stage
+        roomName={page === C.ui.create ? name : r.name}
         creating={designing}
         member={designing && portrait ? member : undefined}
         qualified={n}

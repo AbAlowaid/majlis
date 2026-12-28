@@ -28,6 +28,7 @@ const clocks = new WeakMap<
   }
 >();
 export type StageData = {
+  roomName: string;
   period?: number;
   creating?: boolean;
   member?: number;
@@ -1086,6 +1087,7 @@ export function mount(
         );
       });
       if (!world) table.position.y = -0.35;
+      yard?.sign(live.current.roomName);
       yard?.frame(
         (now - clock.world) / 1000,
         cam,

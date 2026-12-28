@@ -21,11 +21,12 @@ Branch: `majlis-regions`. `main` deploys to production, so merge only finished, 
 3. **Rebuild only the family** when a trait changes, not the whole scene, so editing never flashes.
 4. **Pose continuity**: damped family reactions and cat movement. Door, lamp, incense and lantern state survive scene changes.
 
+5. **Region architecture**, not just colour. Najd: mud, triangles, stepped crenels. Hijaz: white coral stone, projecting wooden roshan, pierced parapet. East: gypsum, pointed arches, palms, sea. South: stone with slate courses, white quartz, Al-Qatt mural bands, terraced mountains. North: sandstone, black goat-hair tents with sadu, dunes. Region-specific carpet, sofa cloth, bunting, door and ground. These are stylised interpretations of the five wardrobe regions, informed by the [Saudi Architecture map](https://architsaudi.dasc.gov.sa/sites/default/files/2025-12/5_250210_Al_Ahsa_Oasis_compressed.pdf#page=4).
+7. **Majlis name sign** on the roof above the door: old bulb marquee, text fitted to short and long names (up to 24 characters), updates live while typing. The cannon and chandelier flank the sign.
+8. **Surroundings**: near houses against the courtyard walls, denser outer ring, painted panorama cylinders (region and time of day) for depth, soft cloud sprites, ground detail, distant minaret, sea or mountains by region.
+
 ## To do
 
-5. **Region architecture**, not just colour. Najd: mud, triangles, stepped crenels. Hijaz: white coral stone, projecting wooden roshan, pierced parapet. East: gypsum, pointed arches, palms, sea. South: stone with slate courses, white quartz, Al-Qatt mural bands, terraced mountains. North: sandstone, black goat-hair tents with sadu, dunes. Region-specific carpet, sofa cloth, bunting, door and ground. Note `textile(style)` only has 3 colours for 5 regions.
-7. **Majlis name sign** on the roof above the door: old bulb marquee, text fitted to short and long names (up to 24 characters), updates live while typing. Move the cannon to about x = 6.3 and keep the chandelier off the sign.
-8. **Surroundings**: near houses against the courtyard walls, denser outer ring, painted panorama cylinders (region and time of day) for depth, soft cloud sprites, ground detail, distant minaret, sea or mountains by region.
 9. **Life**: visitors enter by the door, greet, sometimes sit, then leave; neighbours open a window and wave; the cat wanders; a child chases a lamb; a child fetches water; an adult pours coffee; children play with camels and sheep outside; night drummer; kite; fireworks after the cannon; short speech bubbles. Everyone returns to their seat when editing starts. Respect reduced motion.
 
 12. **Tests**: tap positions in `tests/ramadan.mjs`, `gestures.mjs`, `opening.mjs` and `television.mjs` follow the layout, so update them when anything moves. Review all 5 regions on phone and desktop.

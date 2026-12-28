@@ -22,7 +22,7 @@ try {
   await p.waitForTimeout(1250);
   for (const [x, y, id] of [
     [200, 430, "lantern"],
-    [272, 98, "cannon"],
+    [296, 98, "cannon"],
     [165, 275, "family1"],
   ]) {
     await p.touchscreen.tap(x, y);
