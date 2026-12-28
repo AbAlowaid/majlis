@@ -665,7 +665,7 @@ function App() {
     go("أهل المجلس");
   }
   function create() {
-    zoomMember(true);
+    zoomMember(false);
     pickMember(0);
     nameRoom(sender || r.account?.participant?.name || "");
     go(C.ui.create);
@@ -1089,8 +1089,7 @@ function App() {
               pickMember(i);
               zoomMember(true);
             } else customize(i);
-          } else if (id === "cannon")
-            notify("مدفع رمضان! الله يتقبّل منّا ومنكم");
+          } else if (id === "window") notify("حيّ الله الجيران");
           else if (id === "fire") notify("يا زين شبّة الضو");
           else if (id === "coffee") notify(C.ui.greetings[2]);
         }}
@@ -1375,6 +1374,7 @@ function App() {
             {editing && (
               <>
                 <Editor
+                  overview={() => zoomMember(false)}
                   selected={member}
                   pick={(i) => {
                     zoomMember(true);
@@ -1411,12 +1411,14 @@ function App() {
                   {C.ui.name}
                   <input
                     value={name}
+                    onFocus={() => zoomMember(false)}
                     placeholder={C.ui.nameHint}
                     maxLength={24}
                     onChange={(e) => nameRoom(e.target.value)}
                   />
                 </label>
                 <Editor
+                  overview={() => zoomMember(false)}
                   selected={member}
                   pick={(i) => {
                     zoomMember(true);

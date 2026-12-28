@@ -47,10 +47,23 @@ export function village(
       );
     block(0, h / 2, 0, 7, h, 6, j % 2 ? clay : "#c59972");
     block(0, h, 0, 7.3, 0.35, 6.4, ivory);
-    for (let i = -2; i <= 2; i++)
-      block(i * 1.36, h + 0.44, 2.9, 0.69, 0.75, 0.54, ivory);
+    if (region === 3)
+      for (let y = 1; y < h; y += 1.3)
+        block(0, y, 0, 7.18, 0.14, 6.17, "#5e4c47");
+    if (region === 4) block(0, h - 0.55, 0, 7.1, 0.67, 6.1, "#472025");
+    if (region === 0 || region === 2)
+      for (let i = -2; i <= 2; i++)
+        block(i * 1.36, h + 0.44, 2.9, 0.69, 0.75, 0.54, ivory);
     for (let k = 2; k < h - 1; k += 3)
       for (let i = -1; i <= 1; i++) {
+        if (region === 1) {
+          block(2 * i, k, 3.34, 1.77, 2.53, 1.21, trim);
+          for (const d of [-1, 1])
+            block(2 * i, k + d * 1.19, 3.42, 1.95, 0.15, 1.48, wood);
+          for (let l = -2; l <= 2; l++)
+            block(2 * i + l * 0.28, k, 3.97, 0.13, 2.18, 0.08, wood);
+          continue;
+        }
         block(2 * i, k, 3.1, 1.24, 1.94, 0.41, trim);
         block(2 * i, k, 3.33, 0.84, 1.42, 0.15, lit);
         block(2 * i, k, 3.45, 0.11, 1.57, 0.11, wood);
@@ -61,12 +74,12 @@ export function village(
       z = 22 + ((i * i) % 5);
     put(root, "rod", wood, x, 4, z, 0.32, 8, 0.32);
     put(root, leaf, green, x, 8, z, 0.93, 1, 0.93, 0, i);
-    if (region === 2 || region === 3 || region === 4) continue;
+    box(root, wood, x, 0.82, 20, 0.19, 1.6, 0.19);
+    if (region >= 2) continue;
     box(root, "#80983d", x, 0.1, 31, 3, 0.28, 12);
     for (let n = -1; n <= 1; n++)
       box(root, "#486332", x + n, 0.38, 31, 0.65, 0.55, 11);
     box(root, "#65b4ae", x + 1.72, 0.06, 31, 0.45, 0.11, 12);
-    box(root, wood, x, 0.82, 20, 0.19, 1.6, 0.19);
   }
   for (let y of [0.6, 1.3]) box(root, wood, 0, y, 20, 38, 0.14, 0.16);
   for (let i = 0; i < 15; i++)

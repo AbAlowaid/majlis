@@ -270,6 +270,7 @@ export default function Stage(props: StageData) {
                 [
                   ["family0", C.ui.family],
                   ["door", C.ui.door],
+                  ["window", "سلّم على الجيران"],
                   ["cat", C.ui.cat],
                   ["radio", C.ui.radio],
                   ["tv", C.ui.tv],

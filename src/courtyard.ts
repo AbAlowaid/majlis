@@ -1,4 +1,5 @@
 import { landscape, parapet, palettes, windowFrame, marquee } from "./regions";
+import { life } from "./life";
 import { village } from "./Village";
 import type { Look } from "../config";
 import * as T from "three";
@@ -398,38 +399,52 @@ function house(
         box(o, ivory, x, y, z + 0.64, 3.05, 3.45, 0.28);
         box(o, wood, x, y, z + 0.837, 2.76, 3.14, 0.23);
         box(o, "#4e291e", x, y, z + 0.963, 2.45, 2.81, 0.09);
-        for (let k = -3; k <= 3; k++)
-          box(o, "#b36738", x + k * 0.357, y, z + 1.067, 0.1, 2.82, 0.14);
-        for (let k = -1; k <= 1; k++)
-          box(o, "#8e4827", x, y + k * 0.79, z + 1.16, 2.75, 0.16, 0.16);
-        box(o, wood, x, y - 1.712, z + 1.04, 3.32, 0.24, 0.96);
-        for (const d of [-1, 1]) {
-          box(
-            o,
-            "#995533",
-            x + d * 1.991,
-            y,
-            z + 0.985,
-            1.03,
-            3.03,
-            0.19,
-            -d * 0.31,
-          );
-          for (const m of [-1, 1])
+        if (front && s < 0) {
+          target(o, "window", x, y, -11.31, 2.8, 2.9, 0.25);
+        } else {
+          for (let k = -3; k <= 3; k++)
             box(
               o,
-              wood,
+              region === 1 ? "#185761" : "#b36738",
+              x + k * 0.357,
+              y,
+              z + 1.067,
+              0.1,
+              2.82,
+              0.14,
+            );
+          for (let k = -1; k <= 1; k++)
+            box(o, "#8e4827", x, y + k * 0.79, z + 1.16, 2.75, 0.16, 0.16);
+        }
+        box(o, wood, x, y - 1.712, z + 1.04, 3.32, 0.24, 0.96);
+        if (region !== 1 && region !== 2)
+          for (const d of [-1, 1]) {
+            box(
+              o,
+              "#995533",
               x + d * 1.991,
-              y + 0.91 * m,
-              z + 1.081,
-              1.07,
-              0.18,
-              0.13,
+              y,
+              z + 0.985,
+              1.03,
+              3.03,
+              0.19,
               -d * 0.31,
             );
-        }
+            for (const m of [-1, 1])
+              box(
+                o,
+                wood,
+                x + d * 1.991,
+                y + 0.91 * m,
+                z + 1.081,
+                1.07,
+                0.18,
+                0.13,
+                -d * 0.31,
+              );
+          }
       }
-      if (front || back)
+      if ((front || back) && region !== 4)
         palm(o, (front ? 8.85 : 9.54) * s, -9, front ? 10.77 + 1.09 * s : 8.41);
       if (i === 1 || back) {
         // Beside the sofas, not inside them.
@@ -518,11 +533,12 @@ function house(
   let angle = switches.door ? 1.48 : 0;
   return {
     outside,
+    life: life(root, walls[0], b, region, night),
     sign: marquee(walls[0], b, region),
     toggle() {
       switches.door = !switches.door;
     },
-    update(camera: T.Camera, dt: number, reduced: boolean) {
+    update(camera: T.Camera, dt: number, reduced: boolean, visiting: boolean) {
       for (let i = 0; i < walls.length; i++) {
         const a = (i * pi) / 2;
         walls[i].visible =
@@ -536,7 +552,7 @@ function house(
         tree.visible = crownPosition.distanceToSquared(camera.position) > 105;
       }
       angle +=
-        ((switches.door ? 1.48 : 0) - angle) *
+        ((switches.door || visiting ? 1.48 : 0) - angle) *
         (reduced ? 1 : 1 - Math.exp(-dt * 5));
       gate.forEach((g, i) => (g.rotation.y = i ? angle : -angle));
     },
@@ -1031,6 +1047,7 @@ export function courtyard(
     },
     activate(id: string, time: number) {
       family.touch(id, time);
+      home.life.touch(id, time);
       if (id === "door") home.toggle();
       else if (id === "coffee") lastPour = time;
       else {
@@ -1050,6 +1067,7 @@ export function courtyard(
       width: number,
       height: number,
       portrait = false,
+      editing = false,
     ) {
       // Close-ups of the family have the seats to themselves.
       familyBack.visible = !portrait || camera.position.z > -5.55;
@@ -1063,10 +1081,11 @@ export function courtyard(
       const angle = -channel * ((2 * pi) / config.television.length);
       dialTV.rotation.z += (angle - dialTV.rotation.z) * (reduced ? 1 : 0.35);
       lowerDial.rotation.z = -dialTV.rotation.z;
-      home.update(camera, Math.min(0.15, t - prev), reduced);
+      const event = home.life.frame(t, reduced || editing || watching, camera);
+      home.update(camera, Math.min(0.15, t - prev), reduced, event.door);
       prev = t;
       home.outside.frame(t, reduced);
-      family.animate(t, reduced);
+      family.animate(t, reduced, editing);
       const v = reduced ? 0 : t;
       flock.position.set(
         25 * Math.sin(v * 0.19 - 0.4),
@@ -1078,7 +1097,7 @@ export function courtyard(
           (wing.rotation.z =
             (i % 2 ? 1 : -1) * 0.56 * Math.sin(v * 7 + Math.floor(i / 2))),
       );
-      const elapsed = t - lastPour;
+      const elapsed = t - lastPour < 2.4 ? t - lastPour : event.pour;
       const k = reduced
         ? 0
         : T.MathUtils.smoothstep(elapsed, 0, 0.61) *

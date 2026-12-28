@@ -1,6 +1,6 @@
 import * as T from "three";
 import { texture } from "./art";
-import { group, honey, ivory, wood, pi, type Tools } from "./craft";
+import { group, honey, ivory, red, wood, pi, type Tools } from "./craft";
 
 export const palettes = [
   ["#991f29", "#156b68", "#ecab56", "#ba4822", "#ffe7bc"],
@@ -139,6 +139,9 @@ export function windowFrame(
   const { box, rod } = b;
   if (r === 1) {
     const paint = "#185761";
+    for (let k = -4; k <= 4; k++)
+      for (const d of [-1, 1])
+        box(o, paint, x + d * 1.88, y + k * 0.4, -11.47, 0.27, 0.19, 1.63);
     for (const d of [-1, 1]) {
       box(o, paint, x + d * 1.69, y, -11.78, 0.22, 3.94, 1.48);
       box(o, paint, x, y + d * 1.92, -11.67, 3.98, 0.27, 1.81);
@@ -165,7 +168,40 @@ export function windowFrame(
         rod(o, ivory, pt(j), pt(j + 1), 0.21);
       }
     }
+  } else if (r === 3) {
+    for (const d of [-1, 1]) {
+      box(o, ivory, x + 2.76 * d, y, -12.34, 0.72, 4.7, 0.25);
+      for (let j = -4; j <= 4; j++)
+        box(
+          o,
+          palettes[r][1 + ((j + 4) % 4)],
+          x + 2.76 * d,
+          y + j * 0.5,
+          -12.19,
+          0.34,
+          0.34,
+          0.13,
+          0,
+          pi / 4,
+        );
+    }
   } else if (r === 4) {
+    for (const s of [-1, 1]) {
+      box(o, "#281c21", x + s * 2.02, y - 0.01, -11.39, 0.85, 3.65, 0.18);
+      for (let j = -3; j <= 3; j++)
+        box(
+          o,
+          j % 2 ? ivory : red,
+          x + s * 2.02,
+          y + 0.48 * j,
+          -11.27,
+          0.36,
+          0.36,
+          0.08,
+          0,
+          pi / 4,
+        );
+    }
     for (const d of [-1, 1])
       box(
         o,

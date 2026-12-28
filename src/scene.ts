@@ -920,7 +920,7 @@ export function mount(
       }
       if (
         yard &&
-        /^(family[0-5]|cannon|lantern|fire|camel|cat|door|radio|tv|coffee)$/.test(
+        /^(family[0-5]|cannon|lantern|fire|camel|cat|door|window|radio|tv|coffee)$/.test(
           id,
         )
       ) {
@@ -1101,6 +1101,7 @@ export function mount(
         canvas.clientWidth,
         canvas.clientHeight,
         closeup > 0.45,
+        !!live.current.creating,
       );
       // Cut away only people between the camera and the selected seat.
       const selected = index === undefined ? undefined : people[index];
@@ -1160,7 +1161,11 @@ export function mount(
       scene.traverse((o) => {
         if (o instanceof T.DirectionalLight) o.shadow.dispose();
         if (o instanceof T.InstancedMesh) o.dispose();
-        if (o instanceof T.Mesh || o instanceof T.Sprite) {
+        if (
+          o instanceof T.Mesh ||
+          o instanceof T.Sprite ||
+          o instanceof T.Line
+        ) {
           geometries.add(o.geometry);
           materials.add(o.material);
         }

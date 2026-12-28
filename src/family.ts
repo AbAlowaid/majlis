@@ -1,7 +1,7 @@
 import * as T from "three";
 import { familyDefaults, type Look } from "../config";
 import { group, pi, red, ivory, type Tools } from "./craft";
-import { figure, tailor } from "./people";
+import { figure, tailor, floor } from "./people";
 import { outfit } from "./wardrobe";
 
 export function relatives(
@@ -24,7 +24,10 @@ export function relatives(
             Math.min(2.7, 9.7 / Math.max(1, members.length - 1)) +
           (host ? (i < members.length / 2 ? -1 : 1) : 0);
     const dress = outfit(m, look.region ?? 0),
-      person = figure(root, b, dress, kit, { perfume: platinum }),
+      person = figure(root, b, dress, kit, {
+        perfume: platinum,
+        stands: m.kind > 1 && !platinum && dress.hold === 1,
+      }),
       { root: seated, kid } = person;
     seated.position.set(x, 0.62, kid ? -4.3 : -4.95);
     seated.name = "relative" + i;
@@ -34,7 +37,13 @@ export function relatives(
     );
     shadow(seated, 0, 0.3, 3.1, 2.65);
     target(seated, "family" + i, 0, 1.89, 0.12, 2.38, 3.84, 1.91);
-    return { ...person, seated, pose: new Float32Array(7) };
+    return {
+      ...person,
+      seated,
+      x,
+      free: dress.hold === 1,
+      pose: new Float32Array(7),
+    };
   });
   // The cat sits in front of the carpet, across from the fire.
   const home = { x: 3.7, z: 5.3 };
@@ -124,6 +133,34 @@ export function relatives(
   ball(toy, red, 0, 0, 0, 0.23);
   put(toy, "ring", ivory, 0, 0, 0, 0.226, 0.226, 0.22);
   const kids = people.filter((p) => p.kid);
+
+  // A free-handed child can step into the aisle without crossing the host.
+  const helper = !platinum && kids.find((p) => p.free && p.x < 0 && p.x > -4.6);
+  const water = group(root, -3.89, 0.07, -1.43);
+  const glass = helper
+    ? group(helper.elbow, helper.side * 0.42, 0.19, 0.57)
+    : undefined;
+  if (glass) {
+    put(water, "pot", "#b45b3c", 0, 0.46, 0, 0.36, 0.86, 0.36, pi);
+    put(water, "pot", "#bc6241", 0, 1, 0, 0.48, 0.34, 0.48);
+    for (const y of [0.75, 0.84, 1.16])
+      put(
+        water,
+        "metal",
+        ivory,
+        0,
+        y,
+        0,
+        y > 1 ? 0.36 : 0.46,
+        0.047,
+        y > 1 ? 0.36 : 0.46,
+      );
+    put(water, "metal", "#5499b0", 0, 1.19, 0, 0.3, 0.024, 0.3);
+    shadow(water, 0, 0, 1.22, 1.22);
+    put(glass, "pot", ivory, 0, 0, 0, 0.17, 0.28, 0.17, pi);
+    put(glass, "metal", "#5499b0", 0, 0.14, 0, 0.165, 0.03, 0.165);
+    glass.visible = false;
+  }
   toy.visible = false;
   // Each beat has a leader and a partner. Taps interrupt the idle scenes.
   const pulse = (seconds: number, duration: number) =>
@@ -173,7 +210,7 @@ export function relatives(
         last = -10;
       }
     },
-    animate(t: number, reduce: boolean) {
+    animate(t: number, reduce: boolean, editing: boolean) {
       if (reduce) return;
       const blend = 1 - Math.exp(-12 * Math.min(0.08, t - previous));
       previous = t;
@@ -188,6 +225,7 @@ export function relatives(
       const scene = tapped
         ? (["wave", "laugh", "story", "echo", "greet"] as const)[round % 5]
         : beats[cycle % beats.length];
+      const trip = editing ? -1 : (t % 58) - 36;
       const pass =
         !reacting && scene === "catch" && kids.length >= 2 && clock < 4;
       toy.visible = pass;
@@ -302,6 +340,31 @@ export function relatives(
           }
           if (tapped && i === lead) wave = Math.max(wave, pulse(age, 1.9));
         }
+        let rise = 0;
+        if (person === helper && glass) {
+          const smooth = T.MathUtils.smoothstep,
+            step = (a: number, b: number) =>
+              smooth(trip, a, b) - smooth(trip, 9 - b, 9 - a);
+          const out = step(0.45, 2.21),
+            across = step(1.48, 3.68);
+          rise = step(0, 0.84);
+          person.stand(rise > 0.5);
+          seated.position.x = T.MathUtils.lerp(person.x, -3.58, across);
+          seated.position.z = -4.3 + 1.89 * out;
+          seated.rotation.y =
+            -person.x * 0.081 * (1 - rise) -
+            0.35 * rise +
+            Math.sign(-3.58 - person.x) * 0.83 * (out - across);
+          glass.visible = trip > 3.92 && trip < 6.16;
+          if (rise) {
+            lift = 1.44 * pulse(trip - 4, 1.94);
+            wave = 0;
+            turn = 0;
+            nod = 0.28 * across - lift * 0.16;
+            bounce = 0.052 * Math.abs(Math.sin(trip * 9)) * (rise - across);
+            lean = 0.031 * Math.sin(trip * 9);
+          }
+        }
         const pose = person.pose;
         [turn, nod, tilt, lift, wave, bounce, lean].forEach(
           (target, k) => (pose[k] += (target - pose[k]) * blend),
@@ -315,7 +378,10 @@ export function relatives(
           0.042 * Math.sin(t * 0.89 + i) + tilt - side * wave * 0.1,
         );
         seated.rotation.z = -lean;
-        seated.position.y = 0.62 + 0.023 * Math.sin(t * 2 + i) + bounce;
+        seated.position.y =
+          T.MathUtils.lerp(0.62, -floor * seated.scale.x + 0.06, rise) +
+          0.023 * Math.sin(t * 2 + i) +
+          bounce;
         arm.rotation.z = side * wave * (1.68 + 0.29 * Math.sin(t * 12 + i));
         arm.rotation.x = -wave * 0.55;
         person.drape(Math.min(1, wave));

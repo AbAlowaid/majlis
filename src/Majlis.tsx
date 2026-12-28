@@ -64,7 +64,9 @@ export function Editor({
   set,
   selected,
   pick,
+  overview,
 }: {
+  overview: () => void;
   selected: number;
   pick: (v: number) => void;
   look: Look;
@@ -156,7 +158,10 @@ export function Editor({
           <button
             key={s}
             aria-pressed={(look.region ?? 0) === j}
-            onClick={() => set({ ...look, region: j })}
+            onClick={() => {
+              overview();
+              set({ ...look, region: j });
+            }}
           >
             {s}
           </button>
@@ -194,7 +199,14 @@ export function Editor({
 
       <div className="region-row wardrobe" aria-label="تعديل الفرد">
         {tabs.map((t) => (
-          <button key={t} aria-pressed={t === tab} onClick={() => choose(t)}>
+          <button
+            key={t}
+            aria-pressed={t === tab}
+            onClick={() => {
+              pick(i);
+              choose(t);
+            }}
+          >
             {t}
           </button>
         ))}
