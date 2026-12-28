@@ -92,6 +92,32 @@ test("server lock, sender attribution, moderation, owner rights and actual sched
   await request("profile/" + id, { family, region: 1 }, "", 403);
   await request("profile/" + id, { family, region: 1 }, secret);
   assert.equal((await request("room/" + id)).region, 1);
+  const dressed = [
+    {
+      ...family[0],
+      style: 5,
+      head: 4,
+      cover: 10,
+      cut: 3,
+      tone: 5,
+      trim: 7,
+      dress: 12,
+      face: 3,
+      hold: 6,
+      wear: 5,
+      jewel: 4,
+      size: 2,
+      eyes: 3,
+    },
+  ];
+  await request("profile/" + id, { family: dressed, region: 4 }, secret);
+  assert.deepEqual((await request("room/" + id)).family, dressed);
+  await request(
+    "profile/" + id,
+    { family: [{ ...dressed[0], tone: 6 }], region: 4 },
+    secret,
+    400,
+  );
   await request("profile/" + id, { family, region: 7 }, secret, 400);
   const { claim } = await request("send/" + id, gift);
   const next = await request("create", { ...look, claim });
