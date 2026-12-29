@@ -96,14 +96,14 @@ export function results(gifts: Gift[]) {
         .join(" " + C.ui.and),
   ];
 }
-async function image(src: string) {
+export async function image(src: string) {
   const img = new Image();
   img.crossOrigin = "anonymous";
   img.src = src;
   await img.decode();
   return img;
 }
-export async function story(room: Room, summary: boolean) {
+export async function saveSummary(room: Room) {
   const [background, logo] = await Promise.all([
     image("/story-3d.webp"),
     image(C.logo),
@@ -135,14 +135,7 @@ export async function story(room: Room, summary: boolean) {
     C.colors.teal,
   );
 
-  const text = summary
-    ? results(room.gifts)
-    : [
-        C.copy.invite.split(C.ui.questionMark)[0] + C.ui.questionMark,
-        C.copy.give + (" " + C.ui.inRoom),
-        C.seasons[room.season].opening,
-      ];
-  text.forEach((s, i) =>
+  results(room.gifts).forEach((s, i) =>
     label(
       c,
       s,

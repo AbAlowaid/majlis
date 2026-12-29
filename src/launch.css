@@ -518,3 +518,133 @@ main .cta.public-cta .secondary {
     padding-bottom: max(22px, env(safe-area-inset-bottom));
   }
 }
+.panel .make-invite,
+.panel .own-invite {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #e5f0e7;
+  border: 1px solid #bddecf;
+  padding: 14px 16px;
+  border-radius: 16px;
+  text-align: start;
+  color: var(--teal);
+  font-weight: 700;
+  font-size: 16px;
+}
+.panel .make-invite:hover {
+  background: #d9ebe3;
+}
+.make-invite svg:last-child,
+.own-invite svg:last-child {
+  margin-inline-start: auto;
+}
+.make-invite small {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  color: #3b5146;
+}
+.panel .own-invite {
+  background: none;
+  border: none;
+  padding: 6px;
+  min-height: 44px;
+}
+.image-share {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.platforms,
+.file-tools {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+.platforms button,
+.file-tools button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 46px;
+  font-size: 14px;
+  color: var(--teal);
+  font-weight: 700;
+}
+.platforms button {
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  border-bottom: 3px solid transparent;
+  padding-block: 7px;
+}
+.platforms [aria-pressed="true"] {
+  border-color: var(--teal);
+  background: #e5f0e7;
+  border-radius: 10px 10px 0 0;
+}
+.postcard {
+  background: #eddfc5;
+  display: grid;
+  place-items: center;
+  height: clamp(170px, 39dvh, 440px);
+  border-radius: 14px;
+  padding: 12px;
+}
+.postcard img {
+  height: 100%;
+  max-height: calc(clamp(170px, 39dvh, 440px) - 24px);
+  max-width: 100%;
+  object-fit: contain;
+  box-shadow: 0 4px 14px #3b22132e;
+}
+.image-share .share-tip {
+  color: #5d4230;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.75;
+  margin: 0;
+}
+.file-tools button {
+  padding: 0 9px;
+}
+.file-tools button:hover {
+  text-decoration: underline;
+}
+@media (min-width: 850px) and (min-height: 560px) {
+  .work .panel:has(.image-share) {
+    width: min(92vw, 780px);
+  }
+  .image-share {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+    align-items: center;
+    column-gap: 24px;
+    align-content: center;
+    grid-template-rows: 1fr auto auto 1fr;
+  }
+  .postcard {
+    grid-row: 1/5;
+    grid-column: 1;
+    height: clamp(300px, 60dvh, 510px);
+  }
+  .postcard img {
+    max-height: calc(clamp(300px, 60dvh, 510px) - 24px);
+  }
+  .platforms {
+    align-self: end;
+  }
+  .file-tools {
+    align-self: start;
+  }
+}
+@media (max-width: 370px) {
+  .file-tools button {
+    font-size: 12px;
+    padding: 2px;
+  }
+  .image-share {
+    gap: 8px;
+  }
+}

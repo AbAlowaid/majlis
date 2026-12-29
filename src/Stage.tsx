@@ -96,34 +96,38 @@ export default function Stage(props: StageData) {
   );
   // Opening acknowledgements and polling must never rewind the selected gift.
   const lastScene = useRef("");
-  const sig = props.paused
-    ? lastScene.current
-    : JSON.stringify(
-        focus
-          ? [
-              props.revealId,
-              focus.city,
-              focus.card,
-              focus.extra,
-              focus.ribbon,
-              focus.bottle,
-              focus.perfume,
-              motion,
-            ]
-          : [
-              look.avatar !== 4 && props.creating,
-              gifts.slice(0, tableFull).map((g) => [g.id, g.opened]),
-              gifts.length,
-              props.qualified,
-              props.period,
-              look.avatar,
-              look.hair,
-              look.outfit,
-              look.region ?? 0,
-              open,
-              motion,
-            ],
-      );
+  useEffect(() => {
+    if (flat) props.capture?.(null);
+  }, [flat, props.capture]);
+  const sig =
+    props.paused && !props.capture
+      ? lastScene.current
+      : JSON.stringify(
+          focus
+            ? [
+                props.revealId,
+                focus.city,
+                focus.card,
+                focus.extra,
+                focus.ribbon,
+                focus.bottle,
+                focus.perfume,
+                motion,
+              ]
+            : [
+                look.avatar !== 4 && props.creating,
+                gifts.slice(0, tableFull).map((g) => [g.id, g.opened]),
+                gifts.length,
+                props.qualified,
+                props.period,
+                look.avatar,
+                look.hair,
+                look.outfit,
+                look.region ?? 0,
+                open,
+                motion,
+              ],
+        );
 
   useEffect(() => {
     if (flat || !sig) return;
@@ -176,7 +180,7 @@ export default function Stage(props: StageData) {
             }}
             onWheel={() => move(true)}
             onKeyDown={() => move(true)}
-            tabIndex={0}
+            tabIndex={props.paused ? -1 : 0}
             ref={ref}
             aria-label={focus ? C.ui.preview : C.ui.table}
           />

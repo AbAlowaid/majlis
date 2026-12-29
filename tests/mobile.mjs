@@ -69,9 +69,14 @@ try {
     ["حفظ صورة الستوري", "story.png"],
     ["ذكّرني", "event.ics"],
   ]) {
+    if (name === "story.png") {
+      await p.locator(".make-invite").click();
+      await p.locator(".postcard img").waitFor();
+    }
     const dl = p.waitForEvent("download");
     await button(p, label);
     await (await dl).saveAs("qa/" + name);
+    if (name === "story.png") await button(p, C.ui.back);
   }
   await close(p);
   await shot(p, "owner");

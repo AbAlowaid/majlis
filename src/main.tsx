@@ -1,3 +1,4 @@
+import { ShareImage, picturePage } from "./ShareImage";
 import { Prize } from "./Account";
 import { Editor, Social, Gallery, usePeriod } from "./Majlis";
 import { SiWhatsapp } from "react-icons/si";
@@ -32,6 +33,7 @@ import {
   Copy,
   MessageCircle,
   ImageDown,
+  ImagePlus,
   Bell,
   KeyRound,
   ArrowUpLeft,
@@ -56,7 +58,7 @@ import {
   type Room,
   type Look,
 } from "../config";
-import { api, storage, wa, url, results, story, calendar } from "./util";
+import { api, storage, wa, url, results, saveSummary, calendar } from "./util";
 import {
   setSound,
   sound,
@@ -75,7 +77,7 @@ for (const [key, color] of Object.entries(C.colors))
   document.documentElement.style.setProperty("--" + key, color);
 const loc = location.pathname,
   id = loc.startsWith("/m/") ? loc.split("/")[2] : "";
-const sharing = location.search.includes("share=1");
+const sharing = new URLSearchParams(location.search).get("share") === "1";
 const initial =
   location.hash.startsWith("#owner=") &&
   /^[a-f0-9]{32}$/.test(location.hash.slice(7))
@@ -324,7 +326,7 @@ function App() {
   const [room, setRoom] = useState<Room>(),
     [err, error] = useState(""),
     [page, setPage] = useState(
-      initial && sharing
+      id && sharing
         ? C.ui.sharing
         : loc === "/how"
           ? C.ui.help
@@ -352,6 +354,7 @@ function App() {
     [opened, mark] = useState<string[]>([]);
   const { period, selector } = usePeriod();
   const [custom, setCustom] = useState<Look | null>(null);
+  const [photo, setPhoto] = useState<HTMLCanvasElement | null>();
   const [tv, showTV] = useState(false);
   const [category, setCategory] = useState(0);
   const [portrait, zoomMember] = useState(true);
@@ -501,6 +504,7 @@ function App() {
       radio.pause();
       resumeRadio.current = false;
     }
+    if (s !== picturePage) setPhoto(undefined);
     setPage(s);
     greet(0);
 
@@ -1032,8 +1036,8 @@ function App() {
                 <ChevronLeft size={20} />
               </Button>
               {r.owner && r.account && !(available && actual) ? (
-                <Button cls="secondary" click={() => go(C.ui.inbox)}>
-                  هداياي
+                <Button cls="secondary" click={() => go(picturePage)}>
+                  <ImagePlus /> صورة دعوة
                 </Button>
               ) : r.owner ? (
                 <Button cls="secondary" click={() => go(C.ui.sharing)}>
@@ -1162,6 +1166,9 @@ function App() {
           else if (id === "coffee") notify(C.ui.greetings[2]);
         }}
         revealId={reveal ? chosen.id : undefined}
+        capture={
+          page === picturePage && photo === undefined ? setPhoto : undefined
+        }
         paused={!!page && !focus && !designing && motion !== "placed"}
         gifts={
           page === C.ui.create
@@ -1216,6 +1223,14 @@ function App() {
                 <span className="gift-progress">
                   {list.indexOf(chosen) + 1} {C.ui.part} {actual}
                 </span>
+              ) : page === picturePage ? (
+                <button
+                  className="round"
+                  aria-label={C.ui.back}
+                  onClick={() => go(C.ui.sharing)}
+                >
+                  <ChevronRight />
+                </button>
               ) : page === C.ui.message ? (
                 <button
                   className="round"
@@ -1565,12 +1580,29 @@ function App() {
                 </Button>
               </>
             )}
+            {page === picturePage && (
+              <ShareImage photo={photo} room={r} copy={() => copyText(link)} />
+            )}
             {page === C.ui.sharing && (
               <>
                 <h3>
                   {C.ui.room + " "}
                   {r.name}
                 </h3>
+                {mine && mine !== r.id && !r.owner && (
+                  <a className="own-invite" href={"/m/" + mine + "?share=1"}>
+                    <HousePlus size={18} /> شارك مجلسي أنا{" "}
+                    <ChevronLeft size={17} />
+                  </a>
+                )}
+                <button className="make-invite" onClick={() => go(picturePage)}>
+                  <ImagePlus size={26} />
+                  <span>
+                    شارك صورة {r.owner ? "مجلسك" : "المجلس"}
+                    <small>ستوري سناب وإنستغرام أو صورة واتساب</small>
+                  </span>
+                  <ChevronLeft size={19} />
+                </button>
                 <label className="share-address">
                   رابط الدعوة للكل
                   <input
@@ -1611,10 +1643,6 @@ function App() {
                   <Button cls="line" click={() => copyText(link)}>
                     <Copy />
                     {" " + C.ui.copyPublic}
-                  </Button>
-                  <Button cls="line" click={() => run(() => story(r, false))}>
-                    <ImageDown />
-                    {" " + C.ui.story}
                   </Button>
                   {!r.open && (
                     <>
@@ -1824,7 +1852,7 @@ function App() {
                 {results(list).map((s) => (
                   <h3 key={s}>{s}</h3>
                 ))}
-                <Button cls="gold" click={() => run(() => story(r, true))}>
+                <Button cls="gold" click={() => run(() => saveSummary(r))}>
                   <ImageDown />
                   {" " + C.ui.saveSummary}
                 </Button>

@@ -41,6 +41,7 @@ export type StageData = {
   clip: number;
   interact: (name: string) => void;
   paused?: boolean;
+  capture?: (image: HTMLCanvasElement | null) => void;
   revealId?: string;
   leave?: () => void;
   gifts: Gift[];
@@ -1009,7 +1010,8 @@ export function mount(
   );
   function animate(now: number) {
     raf = requestAnimationFrame(animate);
-    if (paused.current || document.hidden) return;
+    const capture = world && live.current.capture;
+    if ((paused.current && !capture) || document.hidden) return;
     const active =
       now < activeUntil ||
       now - clock.smoking < 3500 ||
@@ -1160,7 +1162,27 @@ export function mount(
           (1 - k) * ((data.open ? 0.45 : 0.27) + smokePower * 0.45);
       });
     }
-    renderer.render(scene, cam);
+    if (capture) {
+      // A one-frame photograph, independent of the user's zoom and screen shape.
+      // Copy before WebGL clears its buffer. Never capture the surrounding UI.
+      const photo = document.createElement("canvas");
+      photo.width = photo.height = 1080;
+      const camera = new T.PerspectiveCamera(55, 1, 0.1, 100);
+      camera.position.set(0, 7.25, 14.9);
+      camera.lookAt(0, 2, 0);
+      const size = renderer.getSize(new T.Vector2()),
+        ratio = renderer.getPixelRatio();
+      try {
+        renderer.setDrawingBufferSize(1080, 1080, 1);
+        renderer.render(scene, camera);
+        photo.getContext("2d")!.drawImage(canvas, 0, 0);
+        capture(photo);
+      } catch {
+        capture(null);
+      } finally {
+        renderer.setDrawingBufferSize(size.x, size.y, ratio);
+      }
+    } else renderer.render(scene, cam);
   }
   animate(t0);
   canvas.addEventListener("webglcontextlost", fail);

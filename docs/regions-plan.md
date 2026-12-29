@@ -41,6 +41,8 @@ Branch: `majlis-regions`. `main` deploys to production, so merge only finished, 
 
 - **Interaction review**. Keyboard focus returns to the opening control. The invitation sheet groups public share actions separately from private recovery. Check 320, 390, 768 and 1366 px with `node tests/launch.mjs`.
 
+- **Invitation images**. Owners can share a photo of their Majlis as a vertical Snapchat or Instagram story or a shorter WhatsApp image. A QR code opens the public room. Devices without WebGL get a named card with a stock scene. The OS chooses available share targets, with download and copy as fallbacks. `tests/invitations.mjs` checks the QR, image dimensions, cancellation and file handoff at 320, 390 and 1366 px.
+
 ## To do
 
 No remaining items in this plan.
