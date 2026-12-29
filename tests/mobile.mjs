@@ -95,7 +95,7 @@ try {
     )
   ).json();
   assert.equal(saved.family[0].name, "فهد");
-  await button(q, "حط عطرك");
+  await button(q, "اكتب رسالتك");
   await shot(q, "picker");
   for (let i = 1; i < 9; i++) {
     await q.locator(".shelf button").nth(i).click();
@@ -141,7 +141,7 @@ try {
   await shot(p, "summary");
   await q.goto(base + "/?2d", { waitUntil: "networkidle" });
   await shot(q, "fallback");
-  await button(q, "حط عطرك");
+  await button(q, "اكتب رسالتك");
   await shot(q, "flatpick");
   assert.deepEqual(failures, []);
   console.log(

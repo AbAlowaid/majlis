@@ -57,7 +57,7 @@ try {
       await visitor.locator('meta[property="og:image"]').getAttribute("content")
     ).startsWith(url + "/og/"),
   );
-  await visitor.getByText("حط عطرك", { exact: true }).click();
+  await visitor.getByText("اكتب رسالتك", { exact: true }).click();
   await visitor.getByText("اكتب رسالتك", { exact: true }).click();
   await visitor.locator(".messages button").first().click();
   await visitor.locator("input").fill("اختبار");

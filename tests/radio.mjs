@@ -88,7 +88,7 @@ try {
   assert.equal(await page.evaluate(() => player.paused), true);
   await tap("تشغيل الصوت");
   await waitPlaying(114);
-  await tap("حط عطرك");
+  await tap("اكتب رسالتك");
   assert.equal(await page.evaluate(() => player.paused), true);
   await tap("إغلاق");
   await tap("متابعة التلاوة");

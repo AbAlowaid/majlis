@@ -68,7 +68,7 @@ async function invitation(
     660,
     teal,
   );
-  label(c, "امسح الرمز وحط عطرك في المجلس", 693, middle + 58, 47, 666, ink);
+  label(c, "امسح الرمز واكتب رسالتك في المجلس", 693, middle + 58, 47, 666, ink);
   if (story) {
     c.direction = "ltr";
     c.font = 'bold 32px "Noto", sans-serif';

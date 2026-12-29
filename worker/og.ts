@@ -120,8 +120,8 @@ function card(name: string) {
  ${split ? caption(title.slice(0, at), 245, 66, 492, cream) + caption(title.slice(at + 1), 328, 66, 490, cream) : caption(title, 281, 119, 507, cream)}
  ${caption(C.copy.invite.split(C.ui.questionMark)[0] + C.ui.questionMark, 414, 47, 484, gold)}
  <rect x="737" y="477" width="326" height="82" rx="41" fill="${cream}"/>
- ${caption(C.copy.give, 519, 47, 202, "#0c5147", 871)}
- <g transform="translate(1004 516)" fill="none" stroke="#a44a2a" stroke-width="4" stroke-linejoin="round"><path d="M-19 -3V19H19V-3M-22 -11H22V-2H-22ZM0 -11V18M0 -11Q-8 -29 -14 -21Q-20 -11 0 -11Q8 -29 14 -21Q20 -11 0 -11"/></g>
+ ${caption(C.copy.give, 519, 47, 202, "#0c5147", 864)}
+ <g transform="translate(1017 516)" fill="none" stroke="#a44a2a" stroke-width="4" stroke-linejoin="round"><path d="M-19 -3V19H19V-3M-22 -11H22V-2H-22ZM0 -11V18M0 -11Q-8 -29 -14 -21Q-20 -11 0 -11Q8 -29 14 -21Q20 -11 0 -11"/></g>
  <path d="M0 590H1200" stroke="#f7bd69" stroke-width="4"/>
  <rect y="592" width="1200" height="38" fill="#13302b"/><rect y="595" height="31" width="1200" fill="url(#weave)"/>
  </svg>`
