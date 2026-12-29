@@ -81,7 +81,7 @@ export function life(
     return p;
   }
   const regular = actor(root, 0, 0.91, 0);
-  const fahad = figure(
+  const jazl = figure(
     root,
     b,
     {
@@ -93,16 +93,16 @@ export function life(
       second: "#24232d",
     },
     kit,
-    { stands: true, fahad: true },
+    { stands: true, jazl: true },
   );
-  fahad.root.name = "فهد العويد";
-  fahad.root.scale.setScalar(0.94);
+  jazl.root.name = "جزل";
+  jazl.root.scale.setScalar(0.94);
   const welcome = greeting(regular.root, "يا هلا والله"),
-    intro = greeting(fahad.root, "فهد العويد"),
-    scent = greeting(fahad.root, "طيّبوا المجلس!");
+    intro = greeting(jazl.root, "جزل"),
+    scent = greeting(jazl.root, "طيّبوا المجلس!");
   const glint = new T.MeshBasicMaterial({ color: "#ffdc76" });
   const mist = Array.from({ length: 12 }, (_, j) => {
-    const star = group(fahad.bottle!);
+    const star = group(jazl.bottle!);
     box(star, glint, 0, 0, 0, 0.07, 0.34, 0.07);
     box(star, glint, 0, 0, 0, 0.34, 0.07, 0.07);
     star.rotation.z = j;
@@ -121,7 +121,7 @@ export function life(
     });
     return { body, wings, delay: 1.1 * i };
   });
-  let guest = fahad,
+  let guest = jazl,
     hello = intro,
     visits = 0;
   const shade = group(root);
@@ -246,9 +246,9 @@ export function life(
         windowAt = -100;
         shot = -20;
       } else if (t - started > 26 && (t - knock < 0.6 || idle < 0.5)) {
-        guest = t - knock < 0.6 || visits % 2 === 0 ? fahad : regular;
+        guest = t - knock < 0.6 || visits % 2 === 0 ? jazl : regular;
         visits++;
-        hello = guest === fahad ? intro : welcome;
+        hello = guest === jazl ? intro : welcome;
         started = t;
       }
       for (const { body, wings, delay } of butterflies) {
@@ -269,7 +269,7 @@ export function life(
       const age = t - started,
         here = age < 26;
       regular.root.visible = here && guest === regular;
-      fahad.root.visible = here && guest === fahad;
+      jazl.root.visible = here && guest === jazl;
       shade.visible = here;
       const sit = ease(age, 13.8, 14.5) - ease(age, 15.9, 16.7);
       if (here) {
@@ -314,7 +314,7 @@ export function life(
         guest.eyes.scale.y =
           1 - 0.94 * Math.pow(Math.max(0, Math.cos(age * 1.64)), 300);
         guest.arm.rotation.x -= 0.55 * serve;
-        if (guest === fahad) {
+        if (guest === jazl) {
           scent.visible = serve > 0.03;
           scent.scale.set(4.6 * serve, 1.56 * serve, 1);
           guest.elbow.rotation.x = -serve * (0.35 + 0.1 * Math.sin(12 * age));
