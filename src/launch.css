@@ -295,6 +295,32 @@ main :is(button, a, summary, select):focus-visible {
   overflow-wrap: anywhere;
   min-width: 0;
 }
+.promise h3 {
+  text-wrap: balance;
+}
+.promise p {
+  margin: 0;
+  text-wrap: balance;
+}
+.promise .slots {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  max-width: 300px;
+  width: 100%;
+  margin-inline: auto;
+}
+.promise .slots span {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  max-height: 52px;
+  width: 100%;
+  border: 2px dashed #c79a5c;
+  border-radius: 12px;
+  color: #a8742f;
+  background: #fffefa;
+}
 .celebrate {
   position: fixed;
   inset: 0;
@@ -319,6 +345,9 @@ main :is(button, a, summary, select):focus-visible {
 @media (prefers-reduced-motion: no-preference) {
   .celebrate i {
     animation: shower 1.6s ease-in both;
+  }
+  .promise .slots span {
+    animation: unseal 0.4s ease-out both;
   }
   .ticket .medal,
   .ticket .tear {

@@ -61,6 +61,7 @@ try {
   await button(p, "لحية");
   await shot(p, "avatar");
   await button(p, "جهّز رابط مجلسي");
+  await p.locator(".promise .gold").click();
   const invite = p.getByLabel("رابط المجلس", { exact: true });
   await invite.waitFor();
   const link = await invite.inputValue();
@@ -120,6 +121,7 @@ try {
   await button(q, "افتح مجلسك أنت بعد");
   assert.equal(await q.getByPlaceholder(C.ui.nameHint).inputValue(), "نورة");
   await button(q, "جهّز رابط مجلسي");
+  await q.locator(".promise .gold").click();
   await q.getByLabel("رابط المجلس", { exact: true }).waitFor();
   await p.addInitScript(() => (Date.now = () => 4102444800000));
   await p.reload({ waitUntil: "networkidle" });

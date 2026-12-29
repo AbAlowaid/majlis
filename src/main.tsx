@@ -79,6 +79,10 @@ for (const [key, color] of Object.entries(C.colors))
 const loc = location.pathname,
   id = loc.startsWith("/m/") ? loc.split("/")[2] : "";
 const sharing = new URLSearchParams(location.search).get("share") === "1";
+// Set only by the redirect that follows creation, then dropped from the address.
+const created =
+  sharing && new URLSearchParams(location.search).get("new") === "1";
+const createdPage = "مجلسك جاهز";
 const validRoom = /^[a-f0-9]{32}$/.test(id);
 const incoming = validRoom
   ? location.hash.match(/^#(owner|brand)=([a-f0-9]{32})$/)
@@ -320,7 +324,9 @@ function App() {
     [err, error] = useState(""),
     [page, setPage] = useState(
       id && sharing
-        ? C.ui.sharing
+        ? created
+          ? createdPage
+          : C.ui.sharing
         : loc === "/how"
           ? C.ui.help
           : loc === "/privacy"
@@ -362,6 +368,13 @@ function App() {
     const timer = window.setTimeout(() => sparkle(0), 2200);
     return () => window.clearTimeout(timer);
   }, [burst]);
+  const welcomed = useRef(false);
+  useEffect(() => {
+    if (!room || !created || welcomed.current) return;
+    welcomed.current = true;
+    if (room.owner && !room.official) sparkle(Date.now());
+    else setPage(C.ui.sharing);
+  }, [room?.id]);
   const eligible =
     room?.account &&
     room.owner &&
@@ -827,7 +840,7 @@ function App() {
         storage.get(result.id) === result.secret
           ? ""
           : "#owner=" + result.secret;
-      location.assign("/m/" + result.id + "?share=1" + fallback);
+      location.assign("/m/" + result.id + "?share=1&new=1" + fallback);
     });
   }
   async function copyText(s: string, feedback: string = C.ui.copied) {
@@ -2029,6 +2042,32 @@ function App() {
                   {copy.create}
                 </Button>
               </>
+            )}
+            {page === createdPage && (
+              <section className="ticket promise">
+                <span className="medal">
+                  <TicketPercent size={36} />
+                </span>
+                <h3>اجمع ١٠ هدايا ولك كوبون</h3>
+                <p>
+                  شارك مجلسك مع أحبابك، وإذا وصلتك ١٠ هدايا يفتح لك كوبون من
+                  متجر جزل.
+                </p>
+                <div className="slots" role="img" aria-label="٠ من ١٠ هدايا">
+                  {Array.from({ length: couponAt }, (_, i) => (
+                    <span
+                      key={i}
+                      style={{ animationDelay: 180 + i * 45 + "ms" }}
+                    >
+                      <Present size={21} />
+                    </span>
+                  ))}
+                </div>
+                <Button cls="gold" click={() => go(C.ui.sharing)}>
+                  <Share2 /> شارك مجلسي
+                </Button>
+                <small>كل شخص يقدر يهديك مرة وحدة</small>
+              </section>
             )}
             {page === couponPage && coupon && (
               <section className="ticket">

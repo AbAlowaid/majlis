@@ -52,6 +52,8 @@ Branch: `majlis-regions`. `main` deploys to production, so merge only finished, 
 
 - **WhatsApp invitation text**. `inviteText()` in `config.ts` writes the message for WhatsApp and device sharing: a bold first line, the opening time, then the link. Guests sharing another Majlis get its name, and the time is dropped after opening.
 
+- **New Majlis popup**. After creation the owner sees the 10-gift coupon goal once, before the share sheet. The redirect carries `new=1`, which is removed from the address on load. See `tests/welcome.mjs`.
+
 ## To do
 
 No remaining items in this plan.

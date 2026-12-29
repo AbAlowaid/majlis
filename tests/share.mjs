@@ -47,6 +47,7 @@ try {
   await page.getByText("افتح مجلسك", { exact: true }).click();
   await page.locator("input").first().fill("تجربة");
   await page.getByText("جهّز رابط مجلسي").click();
+  await page.locator(".promise .gold").click();
   const input = page.getByLabel("رابط المجلس", { exact: true });
   await input.waitFor({ timeout: 9000 });
   room = await input.inputValue();
