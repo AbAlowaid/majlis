@@ -1,12 +1,12 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash, randomBytes } from "node:crypto";
 import { unstable_dev } from "wrangler";
 import { config } from "../config.ts";
 
 let app, origin;
-const admin = randomUUID(),
+const admin = randomBytes(32).toString("hex"),
   directory = ".wrangler/test-" + randomUUID();
 before(async () => {
   execFileSync(
@@ -23,6 +23,26 @@ before(async () => {
     ],
     { stdio: "pipe" },
   );
+  const key = createHash("sha256").update(admin).digest("hex");
+  execFileSync(
+    process.execPath,
+    [
+      "node_modules/wrangler/bin/wrangler.js",
+      "d1",
+      "execute",
+      "majlis",
+      "--local",
+      "--persist-to",
+      directory,
+      "--command",
+      "INSERT INTO admin_accounts VALUES(1,'first@example.com'); INSERT INTO sessions VALUES('admin:" +
+        key +
+        "','first@example.com'," +
+        (Date.now() + 3600000) +
+        ")",
+    ],
+    { stdio: "pipe" },
+  );
   app = await unstable_dev("worker/index.ts", {
     config: "wrangler.jsonc",
     local: true,
@@ -31,7 +51,7 @@ before(async () => {
     persist: true,
     persistTo: directory,
     logLevel: "error",
-    vars: { LOCAL_PREVIEW: "1", ADMIN_PASSWORD: admin },
+    vars: { LOCAL_PREVIEW: "1", GOOGLE_CLIENT_ID: "local-test" },
     experimental: { disableExperimentalWarning: true, watch: false },
   });
   origin = "http://127.0.0.1:" + app.port;
@@ -50,7 +70,8 @@ async function request(path, body, key = "", status = 200) {
     method: body ? "POST" : "GET",
     headers: {
       "Content-Type": "application/json",
-      cookie,
+      Origin: origin,
+      cookie: key === admin ? "__Host-majlis-admin=" + key : cookie,
       Authorization: "Bearer " + key,
     },
     body: body ? JSON.stringify(body) : undefined,
@@ -206,7 +227,7 @@ test("production mode rejects demo unlock and fails closed without Turnstile", a
     persist: true,
     persistTo: directory,
     logLevel: "error",
-    vars: { LOCAL_PREVIEW: "0", ADMIN_PASSWORD: admin },
+    vars: { LOCAL_PREVIEW: "0", GOOGLE_CLIENT_ID: "local-test" },
     experimental: { disableExperimentalWarning: true, watch: false },
   });
   try {

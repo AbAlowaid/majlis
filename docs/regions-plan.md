@@ -46,6 +46,8 @@ Branch: `majlis-regions`. `main` deploys to production, so merge only finished, 
 - **Gift inbox and sharing controls**. Search long lists by sender, expand actions for one gift at a time, and confirm the sender before removal. Public links wrap beside the copy action. Returning visitors can go straight to their own room. The gift picker has larger touch targets.
 - **Reward progress**. Owner actions appear beside the corresponding reward. The 30-gift label is «جائزة مميزة!». The store code stays in private settings. See `tests/inbox.mjs`, `tests/prizes.mjs` and `tests/platinum.mjs`.
 
+- **Separate admin dashboard** at `/admin`. Verified Google sign-in, two private account slots, single-use challenges and revocable eight-hour sessions. Daily activity, CSV export, product clicks, searchable rooms, pause controls, reports, schedules, discounts, reward review and audit history. Unopened messages and perfumes stay locked. See `tests/admin.mjs` for the browser flows and `tests/postgres.mjs` for signed-token and role checks.
+
 ## To do
 
 No remaining items in this plan.

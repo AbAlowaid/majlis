@@ -70,7 +70,7 @@ import "./television.css";
 import { useRadio, RadioPlayer } from "./Radio";
 import Stage from "./Stage";
 import { bottleSvg } from "./art";
-import Admin from "./Admin";
+
 import "./style.css";
 const copy = C.copy;
 for (const [key, color] of Object.entries(C.colors))
@@ -728,12 +728,14 @@ function App() {
     go("أهل المجلس");
   }
   function create() {
+    if (r.pauseCreate) return notify("فتح المجالس متوقف مؤقتًا");
     zoomMember(false);
     pickMember(0);
     nameRoom(sender);
     go(C.ui.create);
   }
   function give() {
+    if (r.pauseSend && !r.owner) return notify("استقبال الهدايا متوقف مؤقتًا");
     setCategory(0);
     if (r.account?.sent) {
       notify("سبق وأهديت هذا المجلس");
@@ -1032,7 +1034,10 @@ function App() {
             >
               <Button
                 cls="gold"
-                disabled={!!r.account?.sent && !available}
+                disabled={
+                  (!!r.account?.sent && !available) ||
+                  (!!r.pauseSend && !r.owner && !available)
+                }
                 click={available && actual ? next : give}
               >
                 {available && actual ? (
@@ -1043,11 +1048,13 @@ function App() {
                 ) : (
                   <>
                     {r.owner && r.account ? <Share2 /> : <Present />}
-                    {r.account?.sent
-                      ? "هديتك وصلت ✓"
-                      : r.owner && r.account
-                        ? C.ui.shareRoom
-                        : copy.give}
+                    {r.pauseSend && !r.owner
+                      ? "الإهداء متوقف"
+                      : r.account?.sent
+                        ? "هديتك وصلت ✓"
+                        : r.owner && r.account
+                          ? C.ui.shareRoom
+                          : copy.give}
                   </>
                 )}
                 <ChevronLeft size={20} />
@@ -1066,9 +1073,9 @@ function App() {
                   <HousePlus /> {C.ui.myRoom}
                 </a>
               ) : (
-                <Button cls="secondary" click={create}>
+                <Button cls="secondary" click={create} disabled={r.pauseCreate}>
                   <HousePlus />
-                  {copy.create}
+                  {r.pauseCreate ? "متوقف مؤقتًا" : copy.create}
                 </Button>
               )}
             </div>
@@ -2120,7 +2127,10 @@ function App() {
   );
 }
 const root = createRoot(document.getElementById("root")!);
-root.render(loc === "/admin" ? <Admin /> : <App />);
+if (loc === "/admin" || loc === "/api/google") {
+  document.title = "إدارة مجلس جزل";
+  import("./Admin").then(({ default: Admin }) => root.render(<Admin />));
+} else root.render(<App />);
 import "./tour.css";
 import "./heritage.css";
 

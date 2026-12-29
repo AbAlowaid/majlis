@@ -22,6 +22,15 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
       "utf8",
     ),
   );
+  await pg.exec(
+    await readFile(
+      "supabase/migrations/20261229000100_admin_history.sql",
+      "utf8",
+    ),
+  );
+  await pg.exec(
+    "INSERT INTO majlis.admin_accounts VALUES(1,'first@example.com'),(2,'second@example.com')",
+  );
   for (const role of ["anon", "authenticated"]) {
     await pg.exec("set role " + role);
     await assert.rejects(
@@ -32,9 +41,21 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
       pg.query("select * from majlis.participants"),
       /permission denied/,
     );
+    await assert.rejects(
+      pg.query("SELECT * FROM majlis.admin_accounts"),
+      /permission denied/,
+    );
+    await assert.rejects(
+      pg.query("SELECT * FROM majlis.admin_events"),
+      /permission denied/,
+    );
     await pg.exec("reset role");
   }
   await pg.exec("set role majlis_app");
+  await assert.rejects(
+    pg.query("DELETE FROM majlis.admin_accounts"),
+    /permission denied/,
+  );
   const query = pg.query.bind(pg);
   const DB = database({
     query,
@@ -64,10 +85,83 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
   const admin = randomUUID();
   const env = {
     DB,
-    ADMIN_PASSWORD: admin,
+    GOOGLE_CLIENT_ID: "test.apps.googleusercontent.com",
     LOCAL_PREVIEW: "1",
     ASSETS: { fetch: () => new Response("<title>Majlis</title>") },
   };
+  const login = async (body, cookie = "", origin = "https://majlis.example") =>
+    worker.fetch(
+      new Request("https://majlis.example/api/admin", {
+        method: "POST",
+        headers: { cookie, origin, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+      env,
+    );
+  const { generateKeyPair, exportJWK, SignJWT } = await import("jose");
+  const { privateKey, publicKey } = await generateKeyPair("RS256");
+  const jwk = await exportJWK(publicKey);
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    assert.equal(String(url), "https://www.googleapis.com/oauth2/v3/certs");
+    return Response.json({
+      keys: [{ ...jwk, use: "sig", alg: "RS256", kid: "test" }],
+    });
+  };
+  t.after(() => {
+    globalThis.fetch = realFetch;
+  });
+  const getCookie = (r) => r.headers.get("set-cookie").split(";")[0];
+  async function signIn(
+    email,
+    verified = true,
+    badNonce = false,
+    aud = env.GOOGLE_CLIENT_ID,
+  ) {
+    const start = await login({ action: "begin" });
+    const { nonce } = await start.json();
+    const credential = await new SignJWT({
+      email,
+      email_verified: verified,
+      nonce: badNonce ? "bad" : nonce,
+    })
+      .setProtectedHeader({ alg: "RS256", kid: "test" })
+      .setIssuer("https://accounts.google.com")
+      .setSubject("test-sub")
+      .setAudience(aud)
+      .setIssuedAt()
+      .setExpirationTime("5m")
+      .sign(privateKey);
+    const body = { action: "login", credential };
+    const result = await login(body, getCookie(start));
+    assert.equal((await login(body, getCookie(start))).status, 401);
+    return result;
+  }
+  const approved = "first@example.com";
+  assert.equal((await signIn("guest@example.com")).status, 403);
+  assert.equal((await signIn(approved, false)).status, 403);
+  assert.equal((await signIn(approved, true, true)).status, 403);
+  assert.equal((await signIn(approved, true, false, "another")).status, 403);
+  const other = await signIn("second@example.com");
+  assert.equal(other.status, 200);
+  assert.equal(
+    (await login({ action: "logout" }, getCookie(other))).status,
+    200,
+  );
+  assert.equal((await login({}, getCookie(other))).status, 403);
+  const success = await signIn(approved);
+  assert.equal(success.status, 200);
+  assert.match(
+    success.headers.get("set-cookie"),
+    /Secure; HttpOnly; SameSite=Lax/,
+  );
+  const adminSession = getCookie(success);
+  assert.equal(
+    (await login({}, adminSession, "https://other.example")).status,
+    403,
+  );
+  assert.equal((await login({}, adminSession, "")).status, 403);
+  globalThis.fetch = realFetch;
   let session = "";
   async function visit() {
     const response = await worker.fetch(
@@ -90,7 +184,8 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
         body: body ? JSON.stringify(body) : undefined,
         headers: {
           "Content-Type": "application/json",
-          cookie: session,
+          Origin: "http://localhost",
+          cookie: key === admin ? adminSession : session,
           "CF-Connecting-IP": session || "local",
           Authorization: "Bearer " + key,
         },
@@ -120,7 +215,10 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
         method: body ? "POST" : "GET",
         headers: {
           "Content-Type": "application/json",
-          cookie: locked.headers.get("set-cookie").split(";")[0],
+          Origin: "https://majlis.example",
+          cookie:
+            locked.headers.get("set-cookie").split(";")[0] +
+            (token && token !== "wrong" ? "; " + adminSession : ""),
           Authorization: "Bearer " + token,
         },
         body: body ? JSON.stringify(body) : undefined,
@@ -181,6 +279,46 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
   await request("report/" + id, { gift: g.id });
   await request("report/" + id, { gift: g.id });
   const lockedAdmin = await request("admin", {}, admin);
+  assert.equal(lockedAdmin.daily.at(-1).rooms, 2);
+  assert.equal(lockedAdmin.daily.at(-1).gifts, 2);
+  assert.equal(lockedAdmin.rooms.length, 2);
+  assert.equal(lockedAdmin.email, approved);
+  assert.equal(
+    lockedAdmin.history.some((x) => x.action === "login"),
+    true,
+  );
+  await request(
+    "admin",
+    {
+      action: "save",
+      ramadan: "2099-01-01",
+      eid: "2099-02-01",
+      pauseCreate: "1",
+      pauseSend: "1",
+    },
+    admin,
+  );
+  await request("create", look, "", 409);
+  await request("send/" + id, gift, "", 409);
+  await request(
+    "admin",
+    {
+      action: "save",
+      ramadan: "2099-01-01",
+      eid: "2099-02-01",
+      pauseCreate: "0",
+      pauseSend: "0",
+    },
+    admin,
+  );
+  assert.equal(
+    (await request("admin", { search: "%" }, admin)).rooms.length,
+    0,
+  );
+  await request("admin", { action: "pause", id }, admin);
+  assert.equal((await room()).pauseSend, true);
+  await request("admin", { action: "resume", id }, admin);
+  assert.equal((await room()).pauseSend, false);
   assert.equal(lockedAdmin.reports.length, 1);
   assert.equal(lockedAdmin.reports[0].message, undefined);
   assert.equal(lockedAdmin.counts.conversions, 1);
@@ -280,8 +418,22 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
   assert.equal((await request("claim/" + win.id, {})).code, voucher.code);
   const reward = (await request("admin", {}, admin)).rewards[0];
   assert.equal(reward.code, voucher.code);
+  assert.equal(reward.phone, undefined);
+  assert.equal(
+    (await request("admin", { action: "contact", id: voucher.code }, admin))
+      .phone,
+    "+966501234567",
+  );
   await request("admin", { action: "redeem", id: voucher.code }, admin);
   await request("admin", { action: "redeem", id: voucher.code }, admin, 409);
+  await pg.exec(
+    "reset role; UPDATE majlis.sessions SET expires=1 WHERE key LIKE 'admin:%'; set role majlis_app;",
+  );
+  assert.equal((await login({}, adminSession)).status, 403);
+  assert.equal(
+    (await production("room/" + home.id, official.secret)).owner,
+    false,
+  );
   await query("DELETE FROM majlis.sessions");
   assert.equal((await request("room/" + win.id)).owner, false);
 });

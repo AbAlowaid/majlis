@@ -1,3 +1,4 @@
+import { googleAdmin } from "./adminAuth";
 import { couponAt, platinumAt, traits } from "../config";
 import SunCalc from "suncalc";
 import { config as C, type Season } from "../config";
@@ -6,7 +7,7 @@ interface Env {
   DB: D1Database;
   ASSETS: Fetcher;
   LOCAL_PREVIEW?: string;
-  ADMIN_PASSWORD?: string;
+  GOOGLE_CLIENT_ID?: string;
   TURNSTILE_SECRET?: string;
   TURNSTILE_SITE_KEY?: string;
 }
@@ -79,25 +80,6 @@ function defaults() {
 const demoId = "example";
 const brandMarker = "official";
 
-// The official room has its own revocable owner token, never the admin password.
-async function brandToken(password: string, id: string) {
-  const encoder = new TextEncoder();
-  const key = await crypto.subtle.importKey(
-    "raw",
-    encoder.encode(password),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const bytes = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    encoder.encode("majlis:owner:" + id),
-  );
-  return Array.from(new Uint8Array(bytes, 0, 16), (b) =>
-    b.toString(16).padStart(2, "0"),
-  ).join("");
-}
 async function route(req: Request, env: Env) {
   const u = new URL(req.url),
     path = u.pathname,
@@ -123,9 +105,10 @@ async function route(req: Request, env: Env) {
     const own = Object.fromEntries(
       (
         await rows(
-          "SELECT * FROM settings WHERE key IN ('ramadan','eid','code','expires','coupon',?,?)",
+          "SELECT * FROM settings WHERE key IN ('ramadan','eid','code','expires','coupon','pauseCreate','pauseSend',?,?,?)",
           "sunset:" + C.seasons.ramadan.date,
           "sunset:" + C.seasons.eid.date,
+          "pause:" + (path.split("/")[3] || ""),
         )
       ).map((x) => [x.key, x.value]),
     );
@@ -143,6 +126,9 @@ async function route(req: Request, env: Env) {
     return {
       ...base,
       coupon: own.coupon ?? "",
+      pauseRoom: own["pause:" + (path.split("/")[3] || "")] === "1",
+      pauseCreate: own.pauseCreate === "1" ? "1" : "0",
+      pauseSend: own.pauseSend === "1" ? "1" : "0",
       code: own.code ?? base.code,
       expires: own.expires ?? base.expires,
     };
@@ -224,8 +210,10 @@ async function route(req: Request, env: Env) {
     requireOk(r, C.ui.missing, 404);
     return og(r.name, jpeg);
   }
-  if (!path.startsWith("/api/")) {
+  const callback = path === "/api/google" && req.method === "GET";
+  if (callback || !path.startsWith("/api/")) {
     if (
+      !callback &&
       !["/", "/demo", "/how", "/privacy", "/admin", "/store"].includes(path) &&
       !path.startsWith("/m/")
     )
@@ -255,11 +243,15 @@ async function route(req: Request, env: Env) {
         "content-type": "text/html;charset=utf-8",
         "cache-control": "no-store",
         "x-robots-tag": "noindex,nofollow",
-        "referrer-policy": "strict-origin-when-cross-origin",
+        "referrer-policy": callback
+          ? "no-referrer"
+          : "strict-origin-when-cross-origin",
         "cross-origin-opener-policy": "same-origin-allow-popups",
         "x-content-type-options": "nosniff",
         "content-security-policy":
-          "default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com; connect-src 'self' https://challenges.cloudflare.com; img-src 'self' https: blob: data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+          callback || path === "/admin"
+            ? "default-src 'self'; script-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+            : "default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com; connect-src 'self' https://challenges.cloudflare.com; img-src 'self' https: blob: data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
       },
     });
   }
@@ -390,55 +382,213 @@ async function route(req: Request, env: Env) {
     );
     return response;
   }
-  const conf = await options();
-  if (path === "/api/admin" && post) {
-    await limit("admin", 18);
-    requireOk(
-      env.ADMIN_PASSWORD && key === (await hash(env.ADMIN_PASSWORD)),
-      C.ui.invalidPassword,
-      403,
+  const rawAdmin = req.headers
+    .get("cookie")
+    ?.match(/(?:^|;\s*)__Host-majlis-admin=([a-f0-9]{64})(?:;|$)/)?.[1];
+  const adminKey = rawAdmin ? "admin:" + (await hash(rawAdmin)) : "";
+  async function adminEmail() {
+    if (!adminKey || !env.GOOGLE_CLIENT_ID) return "";
+    const account = await first(
+      "SELECT s.uid FROM sessions s JOIN admin_accounts a ON s.uid=a.email WHERE s.key=? AND s.expires>?",
+      adminKey,
+      now,
     );
-    if (b.action === "brand") {
-      requireOk(!local && env.ADMIN_PASSWORD, C.ui.denied, 403);
+    return (account?.uid as string) || "";
+  }
+  const brandToken = async (id: string) =>
+    (await hash("brand:" + rawAdmin + ":" + id)).slice(0, 32);
+  function audit(actor: string, action: string, target = "") {
+    return sql(
+      "INSERT INTO admin_events VALUES(?,?,?,?,?)",
+      token(),
+      actor,
+      action,
+      target,
+      now,
+    );
+  }
+  if (path === "/api/admin") {
+    requireOk(post && req.headers.get("origin") === u.origin, C.ui.denied, 403);
+    const client = env.GOOGLE_CLIENT_ID;
+    const action = b.action || "dashboard";
+    const withCookie = (response: Response, value: string, seconds: number) => {
+      response.headers.set(
+        "set-cookie",
+        "__Host-majlis-admin=" +
+          value +
+          "; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=" +
+          seconds,
+      );
+      return response;
+    };
+    if (action === "begin" || action === "login") {
+      await limit("admin-login", 18);
+      requireOk(client, "تسجيل الدخول غير مفعّل لهذا الموقع", 503);
+      const sid = token() + token(),
+        key = "admin:" + (await hash(sid));
+      if (action === "begin") {
+        const nonce = token();
+        await db.batch([
+          sql("DELETE FROM sessions WHERE expires<=? OR key=?", now, adminKey),
+          sql(
+            "INSERT INTO sessions VALUES(?,?,?)",
+            key,
+            "nonce:" + nonce,
+            now + 600000,
+          ),
+        ]);
+        return withCookie(json({ client, nonce }), sid, 600);
+      }
+      requireOk(
+        adminKey && typeof b.credential === "string",
+        "انتهت مهلة الدخول",
+        401,
+      );
+      const challenge = await first(
+        "DELETE FROM sessions WHERE key=? AND uid LIKE 'nonce:%' AND expires>? RETURNING uid",
+        adminKey,
+        now,
+      );
+      requireOk(challenge, "انتهت مهلة الدخول، حاول مرة ثانية", 401);
+      const email = await googleAdmin(
+        b.credential,
+        client,
+        challenge.uid.slice(6),
+      ).catch(() => "");
+      requireOk(
+        email &&
+          (await first("SELECT 1 FROM admin_accounts WHERE email=?", email)),
+        "تعذّر الدخول. استخدم حساب Google المصرّح له بالإدارة.",
+        403,
+      );
+      const ttl = 8 * 3600;
+      await db.batch([
+        sql("INSERT INTO sessions VALUES(?,?,?)", key, email, now + ttl * 1000),
+        audit(email, "login"),
+      ]);
+      return withCookie(json({ ok: true }), sid, ttl);
+    }
+    if (action === "logout") {
+      if (adminKey)
+        await sql("DELETE FROM sessions WHERE key=?", adminKey).run();
+      return withCookie(json({ ok: true }), "", 0);
+    }
+    const email = await adminEmail();
+    if (action === "status") return json({ signedIn: !!email });
+    requireOk(email, C.ui.denied, 403);
+    await limit("admin", 90);
+    requireOk(
+      [
+        "dashboard",
+        "save",
+        "remove",
+        "dismiss",
+        "redeem",
+        "brand",
+        "pause",
+        "resume",
+        "contact",
+      ].includes(action),
+    );
+    if (action === "brand") {
+      requireOk(!local, C.ui.denied, 403);
       const room = await officialRoom();
-      return json({
-        id: room.id,
-        secret: await brandToken(env.ADMIN_PASSWORD, room.id),
-      });
+      await audit(email, "brand", room.id).run();
+      return json({ id: room.id, secret: await brandToken(room.id) });
+    }
+    if (action === "contact") {
+      requireOk(typeof b.id === "string");
+      const details = await first(
+        "SELECT p.phone,p.city FROM rewards a JOIN participants p ON p.uid=a.uid WHERE a.code=?",
+        b.id,
+      );
+      requireOk(details, C.ui.notFound, 404);
+      await audit(email, "contact", b.id).run();
+      return json(details);
+    }
+    const conf = await options();
+    if (action === "pause" || action === "resume") {
+      requireOk(
+        typeof b.id === "string" &&
+          /^[a-f0-9]{32}$/.test(b.id) &&
+          (await roomById(b.id)),
+      );
+      await db.batch([
+        sql(
+          "INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+          "pause:" + b.id,
+          action === "pause" ? "1" : "0",
+        ),
+        audit(email, action, b.id),
+      ]);
     }
     if (b.action === "save") {
       const values = {
         ramadan: sunset(b.ramadan),
         eid: sunset(b.eid),
-        coupon: b.coupon ? clean(b.coupon, 48) : "",
+        coupon:
+          b.coupon === undefined
+            ? conf.coupon
+            : b.coupon
+              ? clean(b.coupon, 48)
+              : "",
+        pauseCreate:
+          b.pauseCreate === undefined
+            ? conf.pauseCreate
+            : b.pauseCreate === "1"
+              ? "1"
+              : "0",
+        pauseSend:
+          b.pauseSend === undefined
+            ? conf.pauseSend
+            : b.pauseSend === "1"
+              ? "1"
+              : "0",
         code: b.code ? clean(b.code, 48) : "",
         expires: b.expires || "",
       };
       if (values.expires) sunset(values.expires);
-      await db.batch(
-        Object.entries(values).map(([k, v]) =>
+      requireOk(values.eid >= values.ramadan, "تاريخ العيد يسبق رمضان");
+      await db.batch([
+        audit(
+          email,
+          "save",
+          Object.keys(values)
+            .filter(
+              (k) =>
+                values[k as keyof typeof values] !==
+                conf[k as keyof typeof conf],
+            )
+            .join(","),
+        ),
+        ...Object.entries(values).map(([k, v]) =>
           sql(
             "INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
             k,
             v,
           ),
         ),
-      );
+      ]);
     }
     if (b.action === "dismiss" || b.action === "remove") {
       requireOk(typeof b.id === "string");
-      await (
+      await db.batch([
+        audit(email, b.action, b.id),
         b.action === "remove"
           ? sql(
               "DELETE FROM gifts WHERE id IN (SELECT gift FROM reports WHERE id=?)",
               b.id,
             )
-          : sql("DELETE FROM reports WHERE id=?", b.id)
-      ).run();
+          : sql("DELETE FROM reports WHERE id=?", b.id),
+      ]);
     }
     const settings = b.action === "save" ? await options() : conf;
     const reports = await rows(
-      "SELECT reports.id,rooms.name,rooms.season,g.sender,g.message FROM reports JOIN gifts g ON reports.gift=g.id JOIN rooms ON rooms.id=g.room",
+      "SELECT reports.id,reports.created,rooms.name,rooms.id AS room,rooms.season,g.sender,CASE WHEN (rooms.season='ramadan' AND CAST(? AS BIGINT)>=CAST(? AS BIGINT)) OR (rooms.season='eid' AND CAST(? AS BIGINT)>=CAST(? AS BIGINT)) THEN g.message END AS message FROM reports JOIN gifts g ON reports.gift=g.id JOIN rooms ON rooms.id=g.room ORDER BY reports.created DESC",
+      now,
+      Date.parse(settings.ramadan),
+      now,
+      Date.parse(settings.eid),
     );
     reports.forEach((r) => {
       if (now < Date.parse(settings[r.season as Season])) delete r.message;
@@ -466,14 +616,85 @@ async function route(req: Request, env: Env) {
         platinumAt,
       );
       requireOk(updated, "الطلب غير مؤهل أو سبق تسليمه", 409);
+      await audit(email, "redeem", b.id).run();
     }
-    const rewards = await rows(
-      "SELECT a.code,a.redeemed,p.name,p.phone,p.city,a.room,(SELECT count(*) FROM entries e JOIN gifts g ON g.id=e.gift WHERE e.room=a.room AND e.uid<>a.uid) total FROM rewards a JOIN participants p ON p.uid=a.uid ORDER BY a.redeemed DESC",
-    );
-    return json({ settings, counts, reports, top, rewards, official: !local });
+    const filter =
+      typeof b.search === "string"
+        ? b.search.trim().toLowerCase().slice(0, 64)
+        : "";
+    const pattern = "%" + filter.replace(/[!%_]/g, "!$&") + "%";
+    const offset =
+      Number.isInteger(b.offset) && b.offset >= 0 && b.offset < 10000000
+        ? b.offset
+        : 0;
+    const day = 86400000,
+      zone = 10800000,
+      today = Math.floor((now + zone) / day);
+    const [rewards, activity, traffic, rooms, history, totals] =
+      await Promise.all([
+        rows(
+          "SELECT a.code,a.redeemed,p.name,a.room,(SELECT count(*) FROM entries e JOIN gifts g ON g.id=e.gift WHERE e.room=a.room AND e.uid<>a.uid) total FROM rewards a JOIN participants p ON p.uid=a.uid ORDER BY CASE WHEN a.redeemed IS NULL THEN 0 ELSE 1 END,a.redeemed DESC,a.code",
+        ),
+        rows(
+          "SELECT (created+10800000)/86400000 AS bucket, count(*) AS total, 'rooms' AS kind FROM rooms WHERE created>=? AND id<>? AND secret<>? GROUP BY 1 UNION ALL SELECT (created+10800000)/86400000 AS bucket,count(*) AS total,'gifts' AS kind FROM gifts WHERE created>=? AND room<>? GROUP BY 1",
+          (today - 29) * day - zone,
+          demoId,
+          brandMarker,
+          (today - 29) * day - zone,
+          demoId,
+        ),
+        rows(
+          "SELECT place,sum(hits) AS total FROM clicks GROUP BY place ORDER BY total DESC",
+        ),
+        rows(
+          "SELECT r.id,r.name,r.season,r.created,coalesce(s.value,'0') AS paused,(SELECT count(*) FROM gifts g WHERE g.room=r.id) AS total FROM rooms r LEFT JOIN settings s ON s.key='pause:'||r.id WHERE r.id<>? AND r.secret<>? AND (lower(r.name) LIKE ? ESCAPE '!' OR r.id LIKE ? ESCAPE '!') ORDER BY r.created DESC,r.id LIMIT 21 OFFSET ?",
+          demoId,
+          brandMarker,
+          pattern,
+          pattern,
+          offset,
+        ),
+        rows(
+          "SELECT actor,action,target,created,id FROM admin_events ORDER BY created DESC LIMIT 60",
+        ),
+        first(
+          "SELECT (SELECT count(*) FROM gifts WHERE room<>? AND opened=1) AS opened,(SELECT count(*) FROM sessions WHERE expires>? AND key NOT LIKE 'admin:%') AS browsers,(SELECT count(*) FROM (SELECT e.room FROM entries e JOIN gifts g ON g.id=e.gift JOIN proprietors p ON p.room=e.room AND p.uid<>e.uid GROUP BY e.room HAVING count(*)>=?) eligible) AS qualified",
+          demoId,
+          now,
+          couponAt,
+        ),
+      ]);
+    const daily = Array.from({ length: 30 }, (_, i) => ({
+      day: (today - 29 + i) * day,
+      rooms: 0,
+      gifts: 0,
+    }));
+    for (const row of activity) {
+      const point = daily[Number(row.bucket) - today + 29];
+      if (point)
+        point[row.kind === "rooms" ? "rooms" : "gifts"] = Number(row.total);
+    }
+    return json({
+      email,
+      settings,
+      counts: { ...counts, ...totals },
+      reports,
+      top,
+      rewards,
+      official: !local,
+      daily,
+      traffic,
+      rooms: rooms.slice(0, 20),
+      hasMore: rooms.length > 20,
+      offset,
+      search: filter,
+      history,
+    });
   }
+  const conf = await options();
   if (path === "/api/create" && post) {
     requireOk(uid, cookiesRequired, 401);
+    requireOk(conf.pauseCreate !== "1", "فتح المجالس متوقف مؤقتًا", 409);
     await limit("create", 8);
     await human();
     const id = token(),
@@ -550,9 +771,10 @@ async function route(req: Request, env: Env) {
       ? await first("SELECT uid FROM proprietors WHERE room=?", r.id)
       : null;
   const owner = official
-    ? !!env.ADMIN_PASSWORD &&
-      !!auth &&
-      auth === (await brandToken(env.ADMIN_PASSWORD, r.id))
+    ? !!auth &&
+      !!rawAdmin &&
+      auth === (await brandToken(r.id)) &&
+      !!(await adminEmail())
     : !demo && (r.secret === key || (!!uid && proprietor?.uid === uid));
   const season: Season = demo ? C.season : r.season;
   const at = Date.parse(conf[season]);
@@ -632,6 +854,7 @@ async function route(req: Request, env: Env) {
     requireOk(claim, "لك جائزة واحدة في الموسم", 409);
     return json(claim);
   }
+  const paused = conf.pauseSend === "1" || conf.pauseRoom;
   if ((action === "room" || action === "home") && !post) {
     const reveal = open && owner;
     const gifts = await rows(
@@ -714,6 +937,8 @@ async function route(req: Request, env: Env) {
         at,
         open,
         gifts,
+        pauseCreate: conf.pauseCreate === "1",
+        pauseSend: paused,
         discount,
         sitekey: local ? "" : env.TURNSTILE_SITE_KEY,
       }),
@@ -721,6 +946,7 @@ async function route(req: Request, env: Env) {
   }
   requireOk(post);
   if (action === "send") {
+    requireOk(!paused, "استقبال الهدايا متوقف مؤقتًا", 409);
     if (!demo) {
       requireOk(uid, cookiesRequired, 401);
       requireOk(

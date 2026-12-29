@@ -123,7 +123,7 @@ const app = createServer(async (req, res) => {
     }
     if (
       !(post ? forms : publicRoutes).test(path) &&
-      !(local && (post ? path === "/api/admin" : path === "/admin"))
+      !(local && (post ? path === "/api/admin" : ["/admin", "/api/google"].includes(path)))
     )
       return stop(404);
     const ip = req.headers["cf-connecting-ip"] || "127.0.0.1";
@@ -141,6 +141,7 @@ const app = createServer(async (req, res) => {
         !req.headers["content-type"]?.startsWith("application/json")
       )
         return stop(403);
+      headers.origin = new URL(localOrigin).origin;
       headers["content-type"] = "application/json";
       const parts = [];
       let size = 0;

@@ -970,6 +970,8 @@ export type Gift = Wrap & {
   reply?: string;
 };
 export type Room = Look & {
+  pauseSend?: boolean;
+  pauseCreate?: boolean;
   account?: {
     coupon: string;
     participant: boolean;

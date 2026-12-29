@@ -4,7 +4,7 @@ function compile(sql) {
   let index = 0;
   return sql
     .replace(
-      /\b(FROM|INTO|JOIN|UPDATE) (rooms|gifts|clicks|settings|reports|limits|participants|sessions|proprietors|entries|rewards)\b/g,
+      /\b(FROM|INTO|JOIN|UPDATE) (rooms|gifts|clicks|settings|reports|limits|participants|sessions|proprietors|entries|rewards|admin_events|admin_accounts)\b/g,
       "$1 majlis.$2",
     )
     .replace(/\?/g, () => "$" + ++index);
