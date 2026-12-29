@@ -1,3 +1,4 @@
+import { GiftList } from "./GiftList";
 import { ShareImage, picturePage } from "./ShareImage";
 import { Prize } from "./Account";
 import { Editor, Social, Gallery, usePeriod } from "./Majlis";
@@ -46,7 +47,6 @@ import {
   Settings,
   Plus,
   Link as LinkIcon,
-  LockOpen,
 } from "lucide-react";
 import {
   config as C,
@@ -434,7 +434,8 @@ function App() {
     resumeRadio = useRef(false),
     timer = useRef(0),
     last = useRef(0);
-  const mine = storage.get("mine-v2");
+  const mineId = storage.get("mine-v2");
+  const mine = /^[a-f0-9]{32}$/.test(mineId) ? mineId : "";
   function notify(s: string) {
     say(s);
     window.clearTimeout(timer.current);
@@ -495,6 +496,7 @@ function App() {
           "footer button:first-child",
           "footer .privacy",
           "footer .manage",
+          "footer .new-room",
           ".keyboard-scene .family0",
           "canvas[data-engine]",
         ].find((q) => from?.matches(q)) ?? "";
@@ -552,6 +554,8 @@ function App() {
         r.at = r.now + Math.max(1, trialTime.current - performance.now());
       }
       if (count !== last.current) return;
+      if (r.owner && !r.official && !r.demo && !storage.get("mine-v2"))
+        storage.put("mine-v2", r.id);
       if (r.demo) r.gifts = [...examples.current, ...r.gifts];
       if (r.open && latest.current?.open === false) {
         blast(true);
@@ -569,8 +573,15 @@ function App() {
       setRoom(r);
       error("");
     } catch (e) {
-      if (count === last.current && !latest.current)
+      if (count === last.current && !latest.current) {
+        if (
+          id &&
+          storage.get("mine-v2") === id &&
+          (e as Error).message === C.ui.notFound
+        )
+          storage.put("mine-v2", "");
         error((e as Error).message);
+      }
     }
   }
   useEffect(() => {
@@ -808,10 +819,10 @@ function App() {
       location.assign("/m/" + result.id + "?share=1#owner=" + result.secret);
     });
   }
-  async function copyText(s: string) {
+  async function copyText(s: string, feedback: string = C.ui.copied) {
     try {
       await navigator.clipboard.writeText(s);
-      notify(C.ui.copied);
+      notify(feedback);
     } catch {
       const a = document.createElement("textarea");
       a.value = s;
@@ -819,7 +830,7 @@ function App() {
       a.select();
       const ok = document.execCommand("copy");
       a.remove();
-      if (ok) notify(C.ui.copied);
+      if (ok) notify(feedback);
       else window.prompt(C.ui.copy, s);
     }
   }
@@ -895,7 +906,11 @@ function App() {
         >
           {hidden ? <Eye /> : <EyeOff />}
         </button>
-        <button className="share" onClick={() => go(C.ui.sharing)}>
+        <button
+          className="share"
+          aria-label={C.ui.share}
+          onClick={() => go(C.ui.sharing)}
+        >
           <Share2 /> <span>{C.ui.share}</span>
         </button>
       </nav>
@@ -994,7 +1009,9 @@ function App() {
                         (" " +
                           (stage[0] - n > 10 ? C.ui.gift : C.ui.gifts))}{" "}
                   {stage[0] === couponAt
-                    ? "وتفتح كوبون المتجر"
+                    ? r.owner
+                      ? "وتفتح كوبون المتجر"
+                      : "ويحصل صاحب المجلس على كوبون"
                     : stage[0] === platinumAt
                       ? C.ui.surpriseOn
                       : stage[0] === 8
@@ -1044,6 +1061,10 @@ function App() {
                   <Share2 />
                   {" " + C.ui.shareRoom}
                 </Button>
+              ) : mine && mine !== r.id ? (
+                <a className="secondary" href={"/m/" + mine}>
+                  <HousePlus /> {C.ui.myRoom}
+                </a>
               ) : (
                 <Button cls="secondary" click={create}>
                   <HousePlus />
@@ -1076,7 +1097,11 @@ function App() {
                 {" " + C.ui.manage}
               </button>
             )}
-            {mine && !r.owner && <a href={"/m/" + mine}>{C.ui.myRoom}</a>}
+            {mine && mine !== r.id && !r.owner && (
+              <button className="new-room" onClick={create}>
+                <Plus size={14} /> مجلس جديد
+              </button>
+            )}
             {(r.trialAvailable || (r.local && r.demo)) && (
               <a
                 className="trial-link"
@@ -1198,7 +1223,10 @@ function App() {
           }
         >
           <section
-            className="panel"
+            className={
+              "panel" +
+              (page === C.ui.inbox || page === C.ui.help ? " long-sheet" : "")
+            }
             key={page}
             role="dialog"
             aria-labelledby="sheet-title"
@@ -1245,7 +1273,7 @@ function App() {
             </div>
             {preview && (
               <>
-                <div className="tabs">
+                <div className="tabs" role="group" aria-label="تخصيص الهدية">
                   {tabs.map((v, i) => (
                     <Button
                       key={i}
@@ -1260,7 +1288,11 @@ function App() {
                 <div className="options" key={tab}>
                   {tab === 0 && (
                     <>
-                      <div className="catalog-filter">
+                      <div
+                        className="catalog-filter"
+                        role="group"
+                        aria-label="نوع المنتج"
+                      >
                         {["الكل", "عطور", "مسك وعود", "مجموعات", "إضافات"].map(
                           (name, i) => (
                             <button
@@ -1395,6 +1427,7 @@ function App() {
                 <label>
                   {C.ui.name}
                   <input
+                    autoComplete="given-name"
                     placeholder={C.ui.nameHint}
                     value={sender}
                     maxLength={24}
@@ -1437,10 +1470,16 @@ function App() {
                   {C.ui.thanks + " "}
                   {sender}!
                 </p>
-                <Button cls="gold" click={create}>
-                  <HousePlus />
-                  {copy.again}
-                </Button>
+                {mine && mine !== r.id ? (
+                  <a className="gold" href={"/m/" + mine + "?share=1"}>
+                    <Share2 /> شارك مجلسي
+                  </a>
+                ) : (
+                  <Button cls="gold" click={create}>
+                    <HousePlus />
+                    {copy.again}
+                  </Button>
+                )}
                 {r.demo &&
                   (r.local || r.trialAvailable) &&
                   !isTrial &&
@@ -1603,16 +1642,27 @@ function App() {
                   </span>
                   <ChevronLeft size={19} />
                 </button>
-                <label className="share-address">
-                  رابط الدعوة للكل
-                  <input
-                    aria-label={C.ui.publicLink}
-                    readOnly
-                    dir="ltr"
-                    onFocus={(e) => e.target.select()}
-                    value={link}
-                  />
-                </label>
+                <div className="share-address">
+                  <label htmlFor="invite-link">رابط الدعوة للكل</label>
+                  <div>
+                    <textarea
+                      id="invite-link"
+                      rows={2}
+                      aria-label={C.ui.publicLink}
+                      readOnly
+                      dir="ltr"
+                      onFocus={(e) => e.target.select()}
+                      value={link}
+                    />
+                    <button
+                      aria-label={C.ui.copyPublic}
+                      onClick={() => copyText(link)}
+                    >
+                      <Copy size={18} />
+                      نسخ
+                    </button>
+                  </div>
+                </div>
                 <a
                   className="gold"
                   href={wa(copy.invite + " " + link)}
@@ -1640,10 +1690,6 @@ function App() {
                       <Share2 /> مشاركة من الجهاز
                     </Button>
                   )}
-                  <Button cls="line" click={() => copyText(link)}>
-                    <Copy />
-                    {" " + C.ui.copyPublic}
-                  </Button>
                   {!r.open && (
                     <>
                       <Button cls="line" click={() => calendar(r)}>
@@ -1665,7 +1711,14 @@ function App() {
                     </summary>
                     <small>{C.ui.privateHint}</small>
                     <div className="actions">
-                      <Button click={() => copyText(privateUrl)}>
+                      <Button
+                        click={() =>
+                          copyText(
+                            privateUrl,
+                            "نسخت رابطك الخاص، احتفظ فيه لنفسك",
+                          )
+                        }
+                      >
                         <Copy size={16} />
                         {" " + C.ui.copyOwner}
                       </Button>
@@ -1707,27 +1760,16 @@ function App() {
                   </p>
                 )}
                 {!actual && <p>{C.ui.empty}</p>}
-                {list.map((g) => (
-                  <div
-                    className={"row " + (selected === g.id ? "picked" : "")}
-                    key={g.id}
-                  >
-                    <button disabled={!available} onClick={() => select(g.id)}>
-                      <Present color={C.boxes[g.city]} fill={C.boxes[g.city]} />
-                      {g.sender}
-                      {available ? (
-                        done(g) ? (
-                          <Check />
-                        ) : (
-                          <LockOpen />
-                        )
-                      ) : (
-                        <LockKeyhole size={16} />
-                      )}
-                    </button>
-                    {actions(g)}
-                  </div>
-                ))}
+                {actual > 0 && (
+                  <GiftList
+                    list={list}
+                    selected={selected}
+                    available={available}
+                    done={done}
+                    select={select}
+                    actions={actions}
+                  />
+                )}
                 {all && (
                   <Button cls="gold" click={() => go(C.ui.summary)}>
                     {C.ui.summary}
@@ -1757,6 +1799,14 @@ function App() {
             {[C.ui.deleteRoom, C.ui.deleteGift, C.ui.report].includes(page) && (
               <>
                 <p>
+                  {page !== C.ui.deleteRoom && chosen && (
+                    <>
+                      <b>
+                        هدية من <bdi>{chosen.sender}</bdi>
+                      </b>
+                      <br />
+                    </>
+                  )}
                   {page === C.ui.report
                     ? C.ui.confirmReport
                     : C.ui.confirmDelete}
@@ -1794,7 +1844,12 @@ function App() {
                   {C.ui.confirm + " "}
                   {page}
                 </Button>
-                <Button cls="line" click={() => go()}>
+                <Button
+                  cls="line"
+                  click={() =>
+                    go(page === C.ui.deleteRoom ? C.ui.manageRoom : C.ui.inbox)
+                  }
+                >
                   {C.ui.cancel}
                 </Button>
               </>
@@ -1807,7 +1862,10 @@ function App() {
                 <Perfume i={chosen.perfume!} />
                 <blockquote>{chosen.message}</blockquote>
                 {r.discount && (
-                  <Button cls="line" click={() => copyText(r.discount)}>
+                  <Button
+                    cls="line"
+                    click={() => copyText(r.discount, "تم نسخ كود الخصم")}
+                  >
                     {C.ui.coupon + " "}
                     {r.discount} <Copy />
                   </Button>
@@ -1863,44 +1921,67 @@ function App() {
             )}
             {page === C.ui.levels && (
               <>
-                {r.account && (
-                  <p>{n} هدية · الكوبون وجائزة الثلاثين لصاحب المجلس الشخصي.</p>
-                )}
-                {coupon && (
-                  <Button cls="gold" click={() => go(couponPage)}>
-                    <TicketPercent /> كوبوني
-                  </Button>
-                )}
-                {eligible && (
-                  <Button cls="gold" click={() => go(prizePage)}>
-                    جائزتي
-                  </Button>
-                )}
-                {stages.map(([x, s]) => (
-                  <div
-                    className={
-                      x === platinumAt ? "line level platinum" : "line level"
-                    }
-                    key={x}
-                  >
-                    {x === platinumAt && <Trophy className="platinum-cup" />}
-                    <span>
-                      <b>{x === platinumAt && n >= x ? C.ui.platinum : s}</b>
-                      {" " +
-                        C.ui.at +
-                        " " +
-                        x +
-                        " " +
-                        (x > 10 ? C.ui.gift : C.ui.gifts)}
-                      {x === platinumAt && n >= x && (
-                        <small>
-                          {C.ui.platinumReward.replace("{brand}", C.brand)}
-                        </small>
-                      )}
-                    </span>
-                    {n >= x ? <Check /> : <LockKeyhole />}
-                  </div>
-                ))}
+                <div className="reward-list">
+                  <p>
+                    {n} {n >= 3 && n <= 10 ? C.ui.gifts : C.ui.gift} في المجلس
+                  </p>
+                  {stages.map(([x, s]) => {
+                    const unlocked = n >= x;
+                    const platinum = x === platinumAt;
+                    const reward =
+                      x === couponAt && coupon
+                        ? couponPage
+                        : platinum && eligible
+                          ? prizePage
+                          : "";
+                    return (
+                      <div
+                        key={x}
+                        className={
+                          "line level" +
+                          (platinum ? " platinum" : "") +
+                          (unlocked ? " unlocked" : "")
+                        }
+                      >
+                        {platinum ? (
+                          <Trophy className="platinum-cup" />
+                        ) : x === couponAt ? (
+                          <TicketPercent />
+                        ) : (
+                          <Present />
+                        )}
+                        <span>
+                          <b>{platinum && unlocked ? C.ui.platinum : s}</b>
+                          <span className="gift-threshold">
+                            {C.ui.at} {x} {x > 10 ? C.ui.gift : C.ui.gifts}
+                          </span>
+                          {platinum && unlocked && (
+                            <small>
+                              {C.ui.platinumReward.replace("{brand}", C.brand)}
+                            </small>
+                          )}
+                        </span>
+                        {reward ? (
+                          <button onClick={() => go(reward)}>
+                            {platinum
+                              ? r.account?.claim?.redeemed
+                                ? "تم الاستلام"
+                                : "جائزتي"
+                              : "كوبوني"}{" "}
+                            <ChevronLeft size={16} />
+                          </button>
+                        ) : unlocked ? (
+                          <Check aria-label="مكتملة" />
+                        ) : (
+                          <LockKeyhole aria-label="مقفلة" />
+                        )}
+                      </div>
+                    );
+                  })}
+                  {r.account && !r.owner && !r.official && (
+                    <small>الكوبون وجائزة الثلاثين لصاحب المجلس.</small>
+                  )}
+                </div>
                 <Button cls="gold" click={() => go(C.ui.sharing)}>
                   {C.ui.sharing}
                 </Button>
@@ -1910,6 +1991,10 @@ function App() {
               <>
                 <h3>{season.headline}</h3>
                 <p>{C.ui.howCreate}</p>
+                <p>
+                  من «صورة دعوة» اختر سناب أو إنستغرام أو واتساب. إذا ما ظهر
+                  التطبيق، احفظ الصورة وشاركها من ألبومك.
+                </p>
                 <p>
                   إذا وصلتك ١٠ هدايا في مجلسك، افتح كوبون المتجر. عند ٣٠ هدية
                   تقدر تتواصل مع جزل لاستلام جائزتك بعد المراجعة.
@@ -1938,7 +2023,10 @@ function App() {
                 <p>لك كوبون خاص تستخدمه عند الدفع في متجر جزل</p>
                 {unwrapped || storage.get("unwrapped" + r.id) ? (
                   <>
-                    <button className="tear" onClick={() => copyText(coupon)}>
+                    <button
+                      className="tear"
+                      onClick={() => copyText(coupon, "تم نسخ كود الخصم")}
+                    >
                       <strong dir="ltr">{coupon}</strong>
                       <Copy size={18} /> نسخ
                     </button>

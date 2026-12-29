@@ -393,12 +393,12 @@ main.inside .scenery {
   justify-content: space-between;
   gap: 2px;
   overflow: auto;
-  padding: 0 0 7px;
+  padding: 0;
 }
 .catalog-filter button {
   padding: 4px 7px;
-  min-height: 32px;
-  font-size: 12px;
+  min-height: 44px;
+  font-size: 13px;
   color: #744532;
   border: 0;
   white-space: nowrap;
@@ -439,8 +439,11 @@ main.inside .scenery {
     width: 72px;
     height: 62px;
   }
-  .panel:has(.catalog-filter) .tabs button {
-    min-height: 36px;
+  .panel:has(.catalog-filter) .options {
+    gap: 6px;
+  }
+  .panel:has(.catalog-filter) .shelf {
+    padding-block: 3px;
   }
   .showcase .panel:has(.catalog-filter) .paneltitle {
     min-height: 38px;
@@ -519,4 +522,14 @@ main.exploring:not(.inside) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+@media (max-width: 370px) {
+  .panel:has(.catalog-filter) :is(.tabs, .catalog-filter) {
+    gap: 2px;
+  }
+  .panel:has(.catalog-filter) :is(.tabs, .catalog-filter) button {
+    font-size: 12px;
+    padding-inline: 2px;
+  }
 }

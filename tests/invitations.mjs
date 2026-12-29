@@ -156,6 +156,26 @@ try {
     }
     await page.keyboard.press("Escape");
     await page.locator(".cta .secondary").waitFor();
+    await page.goto(origin);
+    await page.locator(".cta a.secondary").waitFor();
+    assert.equal(
+      await page.locator(".cta a.secondary").getAttribute("href"),
+      "/m/" + room.id,
+    );
+    await page.getByRole("button", { name: "مشاركة", exact: true }).click();
+    await page.locator(".own-invite").click();
+    const address = page.locator("#invite-link");
+    await address.waitFor();
+    assert.equal(await address.inputValue(), roomURL);
+    assert(
+      await address.evaluate(
+        (e) =>
+          e.scrollHeight <= e.clientHeight + 1 &&
+          e.scrollWidth <= e.clientWidth + 1,
+      ),
+    );
+    await page.locator(".make-invite").click();
+    await page.locator(".postcard img").waitFor();
     assert.deepEqual(errors, []);
     await page.close();
     console.log(width, "story, photo, QR and device handoff passed");

@@ -788,7 +788,7 @@ export const config = {
     rugOn: "وتنفرش السجادة",
     waterOn: "وتشتغل النافورة",
     surpriseOn: "وتنكشف المفاجأة",
-    platinum: "كأس البلاتين",
+    platinum: "جائزة مميزة!",
     platinumReward: "كل واحد من أهل المجلس معه عطر {brand} الذهبي",
     full: "اكتمل المجلس",
     openGifts: "افتح هداياك",

@@ -371,13 +371,65 @@ main .paneltitle .round {
   font-size: 14px;
   color: #634634;
 }
-.share-address input {
+.share-address > div,
+.sender-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-inline: 10px;
+  border-radius: 14px;
+  border: 1px solid var(--edge);
+  background: #fffdf6;
+  color: var(--teal);
+}
+.share-address textarea,
+.sender-search input {
+  margin: 0;
+  border: 0;
+  background: none;
+  padding: 8px 2px;
+  min-width: 0;
+  min-height: 0;
+  resize: none;
+}
+.share-address textarea {
+  font:
+    14px/1.55 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+  field-sizing: content;
+  min-height: 60px;
+}
+.share-address button,
+.sender-search button,
+.more-gift {
+  min-height: 44px;
+  min-width: 44px;
+  font-weight: 700;
+  color: var(--teal);
+}
+.share-address button {
+  border-inline-start: 1px solid var(--edge);
+  flex-shrink: 0;
+  padding-inline-start: 12px;
   font-size: 14px;
+}
+@supports not (field-sizing: content) {
+  .share-address textarea {
+    min-height: 82px;
+  }
 }
 .share-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px 12px;
+  gap: 0 12px;
+}
+.share-options:empty {
+  display: none;
+}
+.share-options button:only-of-type {
+  grid-column: 1/-1;
+  justify-self: center;
 }
 .panel .share-options button.line {
   display: flex;
@@ -647,4 +699,134 @@ main .cta.public-cta .secondary {
   .image-share {
     gap: 8px;
   }
+}
+
+main nav .share {
+  min-height: 44px;
+  min-width: 44px;
+}
+@media (min-width: 360px) and (max-width: 900px) {
+  main nav .share {
+    width: auto;
+    padding-inline: 14px;
+  }
+  main nav .share span {
+    display: inline;
+  }
+}
+.long-sheet {
+  scroll-padding-top: 76px;
+}
+.long-sheet .paneltitle {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--paper);
+  box-shadow:
+    0 -25px 0 var(--paper),
+    0 8px 0 var(--paper);
+}
+.gift-list small:not(:empty) {
+  display: block;
+  margin-top: 9px;
+}
+.sender-search {
+  min-height: 50px;
+}
+.sender-search input {
+  font-size: 16px;
+}
+.gift-list .row {
+  padding: 5px 0;
+  gap: 4px;
+}
+.panel .row .gift-sender {
+  flex: 1;
+  min-width: 0;
+  justify-content: start;
+  text-align: start;
+  gap: 12px;
+  font-size: 16px;
+  padding-inline: 6px;
+  opacity: 1;
+  color: var(--ink);
+}
+.gift-sender svg:last-child {
+  margin-inline-start: auto;
+  color: var(--teal);
+}
+.gift-sender:disabled svg:last-child {
+  color: var(--muted);
+}
+.gift-list .more-gift {
+  border-radius: 50%;
+}
+.more-gift:is(:hover, [aria-expanded="true"]) {
+  background: var(--soft);
+}
+.gift-list .actions {
+  width: 100%;
+  justify-content: end;
+  padding-bottom: 4px;
+}
+.gift-list .actions button {
+  border: none;
+  background: none;
+}
+.gift-list .actions button + button {
+  color: #942519;
+}
+
+.reward-list {
+  text-align: start;
+}
+.reward-list p {
+  font-weight: 700;
+  color: var(--teal);
+  text-align: center;
+  padding-bottom: 8px;
+}
+.panel .reward-list .level {
+  text-align: start;
+  padding: 10px 4px;
+  justify-content: start;
+  border-radius: 0;
+  background: none;
+  border: 0;
+  border-top: 1px solid var(--edge);
+  color: var(--muted);
+  font-size: 16px;
+}
+.panel .reward-list .unlocked {
+  color: var(--teal);
+}
+.reward-list .level > :last-child {
+  margin-inline-start: auto;
+}
+.reward-list .level > svg:first-child {
+  width: 23px;
+  height: 23px;
+}
+.reward-list .level > span {
+  line-height: 1.55;
+}
+.gift-threshold {
+  display: block;
+  color: var(--muted);
+  font-weight: 500;
+  font-size: 14px;
+}
+.reward-list .level button {
+  flex-shrink: 0;
+  color: var(--teal);
+  font-size: 14px;
+  font-weight: 700;
+  gap: 3px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  background: #e5f0e7;
+}
+.reward-list .level button:hover {
+  background: #d9ebe3;
 }

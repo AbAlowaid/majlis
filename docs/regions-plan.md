@@ -43,6 +43,9 @@ Branch: `majlis-regions`. `main` deploys to production, so merge only finished, 
 
 - **Invitation images**. Owners can share a photo of their Majlis as a vertical Snapchat or Instagram story or a shorter WhatsApp image. A QR code opens the public room. Devices without WebGL get a named card with a stock scene. The OS chooses available share targets, with download and copy as fallbacks. `tests/invitations.mjs` checks the QR, image dimensions, cancellation and file handoff at 320, 390 and 1366 px.
 
+- **Gift inbox and sharing controls**. Search long lists by sender, expand actions for one gift at a time, and confirm the sender before removal. Public links wrap beside the copy action. Returning visitors can go straight to their own room. The gift picker has larger touch targets.
+- **Reward progress**. Owner actions appear beside the corresponding reward. The 30-gift label is «جائزة مميزة!». The store code stays in private settings. See `tests/inbox.mjs`, `tests/prizes.mjs` and `tests/platinum.mjs`.
+
 ## To do
 
 No remaining items in this plan.

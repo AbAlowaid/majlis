@@ -54,6 +54,8 @@ try {
       await reward.innerText(),
       new RegExp(count < platinumAt ? C.ui.oneMore : C.ui.platinum),
     );
+    if (count >= platinumAt)
+      assert.match(await reward.innerText(), /جائزة مميزة!/);
     await page.screenshot({ path: "qa/milestone" + count + ".png" });
     await reward.click();
     const level = page.locator(".line.platinum");
