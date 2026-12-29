@@ -37,7 +37,7 @@ Branch: `majlis-regions`. `main` deploys to production, so merge only finished, 
 
 - **Launch UI**. Name-only creation, optional wardrobe, labelled family actions, segmented scene controls and countdown. New gifts and the 10-gift coupon celebrate with motion-aware sparkles. The 30-gift WhatsApp handoff remains separate.
 
-- **جزل**. A custom face, black thobe and checked shemagh for the returning visitor. He waves and sprays perfume from a gold bottle. Tap the door to invite him. Automatic visits alternate with the coffee guest. Butterflies cross the courtyard between visits. Reduced motion keeps the scene still.
+- **Returning visitor**. His speech bubbles show greetings only, without a character name. A custom face, black thobe and checked shemagh for the returning visitor. He waves and sprays perfume from a gold bottle. Tap the door to invite him. Automatic visits alternate with the coffee guest. Butterflies cross the courtyard between visits. Reduced motion keeps the scene still.
 
 - **Interaction review**. Keyboard focus returns to the opening control. The invitation sheet groups public share actions separately from private recovery. Check 320, 390, 768 and 1366 px with `node tests/launch.mjs`.
 

@@ -350,7 +350,7 @@ export function figure(
   b: Tools,
   o: Outfit,
   kit: Tailor,
-  options: { perfume?: boolean; stands?: boolean; jazl?: boolean } = {},
+  options: { perfume?: boolean; stands?: boolean; perfumeGuest?: boolean } = {},
 ) {
   const { put, ball, rod, line } = b;
   const { shell, loop } = kit;
@@ -1147,8 +1147,8 @@ export function figure(
   if (!veiled && !kufiya && style !== "straight" && style !== "bob")
     for (const s of [-1, 1])
       ball(head, skin, 0.92 * s, -0.04, 0.1, 0.15, 0.215, 0.14);
-  if (options.jazl) {
-    // Jazl's narrower cheeks, arched brows, trimmed jaw and separate chin patch.
+  if (options.perfumeGuest) {
+    // Narrower cheeks, arched brows, trimmed jaw and separate chin patch.
     head.scale.set(0.94, 1.06, 1);
     const black = "#20191b";
     for (const s of [-1, 1]) {

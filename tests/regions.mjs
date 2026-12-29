@@ -24,11 +24,14 @@ try {
         "majlis-time",
         new URL(location.href).searchParams.get("period") || "1",
       );
+      window.greetings = [];
       const proto = CanvasRenderingContext2D.prototype,
         fill = proto.fillText;
       proto.fillText = function (...args) {
         if (this.canvas.width === 1024 && this.canvas.height === 288)
           window.sign = args[0];
+        if (this.canvas.width === 384 && this.canvas.height === 132)
+          window.greetings.push(args[0]);
         return fill.apply(this, args);
       };
     });
@@ -52,6 +55,10 @@ try {
         region === 4 ? "مجلس عبدالله بن عبدالرحمن سعد" : "مجلس جزل",
       );
       await p.waitForTimeout(1650);
+      const greetings = await p.evaluate(() => window.greetings);
+      assert(greetings.includes("السلام عليكم"));
+      assert(greetings.includes("عساكم بخير؟"));
+      assert(!greetings.includes("جزل"));
       assert(
         await p.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,

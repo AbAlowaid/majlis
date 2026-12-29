@@ -81,7 +81,7 @@ export function life(
     return p;
   }
   const regular = actor(root, 0, 0.91, 0);
-  const jazl = figure(
+  const perfumeGuest = figure(
     root,
     b,
     {
@@ -93,16 +93,15 @@ export function life(
       second: "#24232d",
     },
     kit,
-    { stands: true, jazl: true },
+    { stands: true, perfumeGuest: true },
   );
-  jazl.root.name = "جزل";
-  jazl.root.scale.setScalar(0.94);
+  perfumeGuest.root.scale.setScalar(0.94);
   const welcome = greeting(regular.root, "يا هلا والله"),
-    intro = greeting(jazl.root, "جزل"),
-    scent = greeting(jazl.root, "طيّبوا المجلس!");
+    intro = greeting(perfumeGuest.root, "السلام عليكم"),
+    scent = greeting(perfumeGuest.root, "عساكم بخير؟");
   const glint = new T.MeshBasicMaterial({ color: "#ffdc76" });
   const mist = Array.from({ length: 12 }, (_, j) => {
-    const star = group(jazl.bottle!);
+    const star = group(perfumeGuest.bottle!);
     box(star, glint, 0, 0, 0, 0.07, 0.34, 0.07);
     box(star, glint, 0, 0, 0, 0.34, 0.07, 0.07);
     star.rotation.z = j;
@@ -121,7 +120,7 @@ export function life(
     });
     return { body, wings, delay: 1.1 * i };
   });
-  let guest = jazl,
+  let guest = perfumeGuest,
     hello = intro,
     visits = 0;
   const shade = group(root);
@@ -246,9 +245,9 @@ export function life(
         windowAt = -100;
         shot = -20;
       } else if (t - started > 26 && (t - knock < 0.6 || idle < 0.5)) {
-        guest = t - knock < 0.6 || visits % 2 === 0 ? jazl : regular;
+        guest = t - knock < 0.6 || visits % 2 === 0 ? perfumeGuest : regular;
         visits++;
-        hello = guest === jazl ? intro : welcome;
+        hello = guest === perfumeGuest ? intro : welcome;
         started = t;
       }
       for (const { body, wings, delay } of butterflies) {
@@ -269,7 +268,7 @@ export function life(
       const age = t - started,
         here = age < 26;
       regular.root.visible = here && guest === regular;
-      jazl.root.visible = here && guest === jazl;
+      perfumeGuest.root.visible = here && guest === perfumeGuest;
       shade.visible = here;
       const sit = ease(age, 13.8, 14.5) - ease(age, 15.9, 16.7);
       if (here) {
@@ -314,7 +313,7 @@ export function life(
         guest.eyes.scale.y =
           1 - 0.94 * Math.pow(Math.max(0, Math.cos(age * 1.64)), 300);
         guest.arm.rotation.x -= 0.55 * serve;
-        if (guest === jazl) {
+        if (guest === perfumeGuest) {
           scent.visible = serve > 0.03;
           scent.scale.set(4.6 * serve, 1.56 * serve, 1);
           guest.elbow.rotation.x = -serve * (0.35 + 0.1 * Math.sin(12 * age));
