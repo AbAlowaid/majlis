@@ -120,8 +120,13 @@ export class Portrait {
       stacked ? 0 : -0.24,
       l,
     );
+    // Leave room for the live roof sign above the family on portrait tablets.
+    const signMargin = stacked
+      ? 0.045 * T.MathUtils.smoothstep(w, 440, 720)
+      : 0;
     const oy =
-      (1 - fraction) * 0.5 * l - (stacked ? Math.min(23 / h, 0.06) : 0) * k;
+      ((1 - fraction) * 0.5 - signMargin * (1 - k)) * l -
+      (stacked ? Math.min(23 / h, 0.06) : 0) * k;
     cam.setViewOffset(w, h, w * ox, h * oy, w, h);
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();

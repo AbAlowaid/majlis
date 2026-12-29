@@ -39,6 +39,8 @@ Branch: `majlis-regions`. `main` deploys to production, so merge only finished, 
 
 - **Fahad Alowaid**. A custom face, black thobe and checked shemagh for the returning visitor. He waves and sprays perfume from a gold bottle. Tap the door to invite him. Automatic visits alternate with the coffee guest. Butterflies cross the courtyard between visits. Reduced motion keeps the scene still.
 
+- **Interaction review**. Keyboard focus returns to the opening control. The invitation sheet groups public share actions separately from private recovery. Check 320, 390, 768 and 1366 px with `node tests/launch.mjs`.
+
 ## To do
 
 No remaining items in this plan.

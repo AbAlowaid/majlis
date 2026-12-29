@@ -344,3 +344,177 @@ main :is(button, a, summary, select):focus-visible {
     }
   }
 }
+
+main ::selection {
+  background: #b7e2d6;
+  color: #30221b;
+}
+main :is(input, textarea) {
+  caret-color: var(--teal);
+}
+main :is(input, textarea)::placeholder {
+  color: #735e4e;
+  opacity: 1;
+}
+#sheet-title:focus {
+  outline: none;
+}
+main nav .round,
+main .paneltitle .round {
+  min-width: 44px;
+  min-height: 44px;
+}
+.panel .share-address {
+  display: grid;
+  gap: 4px;
+  text-align: start;
+  font-size: 14px;
+  color: #634634;
+}
+.share-address input {
+  font-size: 14px;
+}
+.share-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+}
+.panel .share-options button.line {
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  padding: 8px 0;
+  min-height: 48px;
+  text-align: start;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.share-options button svg {
+  color: var(--teal);
+  width: 20px;
+  flex: none;
+}
+.share-options small {
+  grid-column: 1/-1;
+}
+.panel .owner-key {
+  border-top: 1px solid var(--edge);
+  padding-top: 6px;
+}
+.owner-key summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  font-size: 15px;
+  color: var(--teal);
+}
+.owner-key summary:after {
+  content: "+";
+  margin-inline-start: auto;
+  font-size: 21px;
+}
+.owner-key[open] summary:after {
+  content: "−";
+}
+.owner-key .actions {
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+.owner-key .actions > * {
+  min-height: 44px;
+}
+.owner-key > small {
+  display: block;
+  text-align: start;
+  line-height: 1.85;
+}
+main .hero-tools .kicker,
+main .hero-tools .day-picker {
+  font-size: 14px;
+}
+main .family-editor .wardrobe button {
+  font-size: 13px;
+}
+main .cta.public-cta .secondary {
+  flex: 1.15;
+}
+@media (max-width: 370px) {
+  main .hero-tools .kicker,
+  main .hero-tools .day-picker,
+  main .family-editor .wardrobe button {
+    font-size: 12px;
+  }
+  .panel .share-options button.line {
+    font-size: 13px;
+  }
+  .panel .customize {
+    padding-inline: 7px;
+  }
+  .panel .customize > summary {
+    font-size: 13px;
+  }
+  .panel .customize > summary small {
+    font-size: 11px;
+  }
+}
+@media (min-width: 600px) and (max-aspect-ratio: 11/10) {
+  main .invitation {
+    max-width: 590px;
+    inset-inline: 0;
+    margin-inline: auto;
+    padding-inline: 28px;
+  }
+  main .invitation .hero-tools {
+    max-width: 455px;
+  }
+  main .work.creating .panel {
+    max-width: 590px;
+  }
+}
+@media (min-aspect-ratio: 11/10) and (max-height: 560px) {
+  main .invitation {
+    max-height: calc(100dvh - 28px);
+    bottom: 14px;
+    right: 72px;
+    width: min(40vw, 330px);
+    padding: 13px 12px;
+  }
+  main .invitation h1 {
+    font-size: 28px;
+  }
+  main .hero-tools .kicker,
+  main .hero-tools .day-picker {
+    font-size: 12px;
+  }
+  main .invitation .hero-tools {
+    margin-block: 2px;
+  }
+  main .time p {
+    font-size: 12px;
+  }
+  main .digits b {
+    font-size: 18px;
+  }
+  main .digits > div {
+    padding: 0;
+  }
+  main .invitation .milestone {
+    font-size: 12px;
+  }
+  main .cta .gold,
+  main .cta .secondary {
+    font-size: 14px;
+    padding: 4px;
+  }
+}
+
+@media (max-aspect-ratio: 11/10) {
+  main .work.creating .panel:has(.customize:not([open])) {
+    height: auto;
+    padding-bottom: max(22px, env(safe-area-inset-bottom));
+  }
+}

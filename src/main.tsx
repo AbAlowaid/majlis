@@ -105,14 +105,21 @@ function Button({
   click,
   cls = "",
   disabled = false,
+  pressed,
 }: {
   children: ReactNode;
   click?: () => void;
   cls?: string;
   disabled?: boolean;
+  pressed?: boolean;
 }) {
   return (
-    <button className={cls} onClick={click} disabled={disabled}>
+    <button
+      aria-pressed={pressed}
+      className={cls}
+      onClick={click}
+      disabled={disabled}
+    >
       {children}
     </button>
   );
@@ -454,7 +461,41 @@ function App() {
     showTV(true);
     televisionClick();
   }
+  // The invitation is unmounted while a sheet is open. Restore its trigger
+  // after it is rendered again, even when several sheets were visited.
+  const returnFocus = useRef("");
+  useLayoutEffect(() => {
+    if (!room) return;
+    if (page) {
+      document.getElementById("sheet-title")?.focus({ preventScroll: true });
+    } else if (returnFocus.current) {
+      document
+        .querySelector<HTMLElement>(returnFocus.current)
+        ?.focus({ preventScroll: true });
+      returnFocus.current = "";
+    }
+  }, [page, !!room]);
   function go(s = "") {
+    if (s && !page) {
+      const from = document.activeElement;
+      returnFocus.current =
+        [
+          ".cta .gold",
+          ".cta .secondary",
+          ".milestone",
+          ".coupon-link",
+          ".hero-tools button:first-child",
+          ".hero-tools button:last-child",
+          "nav .share",
+          "nav button:nth-child(2)",
+          ".brand",
+          "footer button:first-child",
+          "footer .privacy",
+          "footer .manage",
+          ".keyboard-scene .family0",
+          "canvas[data-engine]",
+        ].find((q) => from?.matches(q)) ?? "";
+    }
     if (s) {
       say("");
       radio.pause();
@@ -627,7 +668,11 @@ function App() {
   const list = r.gifts,
     actual = list.length,
     n = r.account?.count ?? actual,
-    stage = C.stages.find(([x]) => x > n);
+    stages =
+      r.official || r.demo
+        ? C.stages.filter(([x]) => x !== couponAt)
+        : C.stages,
+    stage = stages.find(([x]) => x > n);
   const done = (g: Gift) => g.opened || opened.includes(g.id),
     all = available && actual > 0 && list.every(done);
   const chosen = list.find((g) => g.id === selected);
@@ -893,7 +938,11 @@ function App() {
           <div className="hero">
             {r.season === "eid" && <strong>{season.headline}</strong>}
             <div className="hero-tools">
-              <button className="kicker" onClick={() => go(C.ui.inbox)}>
+              <button
+                className="kicker"
+                aria-label={actual ? undefined : "قائمة الهدايا"}
+                onClick={() => go(C.ui.inbox)}
+              >
                 <Present size={18} />
                 {actual
                   ? actual +
@@ -957,7 +1006,9 @@ function App() {
                 </>
               )}
             </button>
-            <div className="cta">
+            <div
+              className={"cta" + (r.official && !r.owner ? " public-cta" : "")}
+            >
               <Button
                 cls="gold"
                 disabled={!!r.account?.sent && !available}
@@ -1012,9 +1063,11 @@ function App() {
                 <TicketPercent size={18} /> كوبوني
               </button>
             )}
-            <button onClick={() => go(C.ui.privacy)}>{C.ui.privacy}</button>
+            <button className="privacy" onClick={() => go(C.ui.privacy)}>
+              {C.ui.privacy}
+            </button>
             {r.owner && (
-              <button onClick={() => go(C.ui.manageRoom)}>
+              <button className="manage" onClick={() => go(C.ui.manageRoom)}>
                 <Settings size={14} />
                 {" " + C.ui.manage}
               </button>
@@ -1137,7 +1190,12 @@ function App() {
             "work " + (focus ? "showcase " : "") + (designing ? "creating" : "")
           }
         >
-          <section className="panel" key={page}>
+          <section
+            className="panel"
+            key={page}
+            role="dialog"
+            aria-labelledby="sheet-title"
+          >
             <div className="paneltitle">
               <button
                 className="round"
@@ -1147,7 +1205,7 @@ function App() {
               >
                 <X />
               </button>
-              <h2>
+              <h2 id="sheet-title" tabIndex={-1}>
                 {reveal
                   ? C.ui.from + " " + chosen.sender
                   : page === C.ui.sent
@@ -1167,7 +1225,7 @@ function App() {
                   <ChevronRight />
                 </button>
               ) : (
-                <img width={28} src={C.logo} />
+                <img width={28} src={C.logo} alt="" />
               )}
             </div>
             {preview && (
@@ -1177,6 +1235,7 @@ function App() {
                     <Button
                       key={i}
                       click={() => change(i)}
+                      pressed={tab === i}
                       cls={tab === i ? "on" : ""}
                     >
                       {v}
@@ -1297,6 +1356,7 @@ function App() {
                 <div className="messages">
                   {season.messages.map((s) => (
                     <Button
+                      pressed={s === message}
                       cls={s === message ? "active" : ""}
                       click={() => write(s)}
                       key={s}
@@ -1306,6 +1366,7 @@ function App() {
                   ))}
                 </div>
                 <textarea
+                  aria-label="رسالتك"
                   maxLength={280}
                   placeholder={C.ui.placeholder}
                   value={message}
@@ -1424,6 +1485,18 @@ function App() {
                   {C.ui.name}
                   <input
                     value={name}
+                    autoComplete="given-name"
+                    enterKeyHint="done"
+                    onKeyDown={(e) => {
+                      if (
+                        e.key === "Enter" &&
+                        !e.nativeEvent.isComposing &&
+                        name.trim() &&
+                        verified &&
+                        !busy
+                      )
+                        make();
+                    }}
                     onFocus={() => zoomMember(false)}
                     placeholder={C.ui.nameHint}
                     maxLength={24}
@@ -1498,13 +1571,16 @@ function App() {
                   {C.ui.room + " "}
                   {r.name}
                 </h3>
-                <input
-                  aria-label={C.ui.publicLink}
-                  readOnly
-                  dir="ltr"
-                  onFocus={(e) => e.target.select()}
-                  value={link}
-                />
+                <label className="share-address">
+                  رابط الدعوة للكل
+                  <input
+                    aria-label={C.ui.publicLink}
+                    readOnly
+                    dir="ltr"
+                    onFocus={(e) => e.target.select()}
+                    value={link}
+                  />
+                </label>
                 <a
                   className="gold"
                   href={wa(copy.invite + " " + link)}
@@ -1513,48 +1589,52 @@ function App() {
                   <SiWhatsapp />
                   {" " + C.ui.whatsapp}
                 </a>
-                {typeof navigator.share === "function" && (
-                  <Button
-                    cls="line"
-                    click={async () => {
-                      try {
-                        await navigator.share({ text: copy.invite, url: link });
-                      } catch (err) {
-                        if ((err as Error).name !== "AbortError")
-                          await copyText(link);
-                      }
-                    }}
-                  >
-                    <Share2 /> مشاركة من الجهاز
-                  </Button>
-                )}
-                <Button cls="line" click={() => copyText(link)}>
-                  <Copy />
-                  {" " + C.ui.copyPublic}
-                </Button>
-                <Button cls="line" click={() => run(() => story(r, false))}>
-                  <ImageDown />
-                  {" " + C.ui.story}
-                </Button>
-                {!r.open && (
-                  <>
-                    <Button cls="line" click={() => calendar(r)}>
-                      <Bell />
-                      {" " + C.ui.remind}
+                <div className="share-options">
+                  {typeof navigator.share === "function" && (
+                    <Button
+                      cls="line"
+                      click={async () => {
+                        try {
+                          await navigator.share({
+                            text: copy.invite,
+                            url: link,
+                          });
+                        } catch (err) {
+                          if ((err as Error).name !== "AbortError")
+                            await copyText(link);
+                        }
+                      }}
+                    >
+                      <Share2 /> مشاركة من الجهاز
                     </Button>
-                    <small>
-                      {date(r.at)}
-                      {" " + C.ui.timeHint}
-                    </small>
-                  </>
-                )}
+                  )}
+                  <Button cls="line" click={() => copyText(link)}>
+                    <Copy />
+                    {" " + C.ui.copyPublic}
+                  </Button>
+                  <Button cls="line" click={() => run(() => story(r, false))}>
+                    <ImageDown />
+                    {" " + C.ui.story}
+                  </Button>
+                  {!r.open && (
+                    <>
+                      <Button cls="line" click={() => calendar(r)}>
+                        <Bell />
+                        {" " + C.ui.remind}
+                      </Button>
+                      <small>
+                        {date(r.at)}
+                        {" " + C.ui.timeHint}
+                      </small>
+                    </>
+                  )}
+                </div>
                 {r.owner && secret && !r.official && (
-                  <>
-                    <hr />
-                    <p>
+                  <details className="owner-key">
+                    <summary>
                       <KeyRound size={17} />
-                      {" " + C.ui.privateLink}
-                    </p>
+                      {" " + C.ui.privateLink} <small>لك فقط</small>
+                    </summary>
                     <small>{C.ui.privateHint}</small>
                     <div className="actions">
                       <Button click={() => copyText(privateUrl)}>
@@ -1568,7 +1648,7 @@ function App() {
                         {C.ui.saveWa}
                       </a>
                     </div>
-                  </>
+                  </details>
                 )}
               </>
             )}
@@ -1589,13 +1669,15 @@ function App() {
             )}
             {page === C.ui.inbox && (
               <>
-                <p>
-                  {available
-                    ? C.ui.selectGift
-                    : r.open
-                      ? C.ui.ownerOnly
-                      : C.ui.locked}
-                </p>
+                {actual > 0 && (
+                  <p>
+                    {available
+                      ? C.ui.selectGift
+                      : r.open
+                        ? C.ui.ownerOnly
+                        : C.ui.locked}
+                  </p>
+                )}
                 {!actual && <p>{C.ui.empty}</p>}
                 {list.map((g) => (
                   <div
@@ -1623,8 +1705,24 @@ function App() {
                     {C.ui.summary}
                   </Button>
                 )}
-                <Button cls="line" click={give}>
-                  {copy.give}
+                <Button
+                  cls={actual ? "line" : "gold"}
+                  disabled={!!r.account?.sent}
+                  click={give}
+                >
+                  {r.owner && r.account ? (
+                    <>
+                      <Share2 />
+                      {C.ui.shareRoom}
+                    </>
+                  ) : r.account?.sent ? (
+                    "هديتك وصلت"
+                  ) : (
+                    <>
+                      <Present />
+                      {copy.give}
+                    </>
+                  )}
                 </Button>
               </>
             )}
@@ -1750,7 +1848,7 @@ function App() {
                     جائزتي
                   </Button>
                 )}
-                {C.stages.map(([x, s]) => (
+                {stages.map(([x, s]) => (
                   <div
                     className={
                       x === platinumAt ? "line level platinum" : "line level"
@@ -1784,6 +1882,10 @@ function App() {
               <>
                 <h3>{season.headline}</h3>
                 <p>{C.ui.howCreate}</p>
+                <p>
+                  إذا وصلتك ١٠ هدايا في مجلسك، افتح كوبون المتجر. عند ٣٠ هدية
+                  تقدر تتواصل مع جزل لاستلام جائزتك بعد المراجعة.
+                </p>
                 <p>{C.ui.howSend}</p>
                 <p>{C.ui.howOpen}</p>
                 <p>{C.ui.howPlay}</p>

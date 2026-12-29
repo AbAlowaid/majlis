@@ -47,8 +47,15 @@ try {
       { timeout: 12000 },
     );
   const tap = (name) => page.getByRole("button", { name, exact: true }).tap();
-  await page.touchscreen.tap(335, 383);
+  await page.touchscreen.tap(350, 355);
   await waitPlaying(112);
+  assert(
+    await page.evaluate(() =>
+      [0.085, 0.12].every((value) =>
+        window.gains.some((g) => Math.abs(g.gain.value - value) < 0.001),
+      ),
+    ),
+  );
   await page.waitForFunction(
     () =>
       window.mixer.state === "running" &&
@@ -73,7 +80,7 @@ try {
     assert.ok(await title.evaluate((b) => b.scrollWidth <= b.clientWidth));
     console.log(n, await title.textContent());
   }
-  await page.touchscreen.tap(335, 383);
+  await page.touchscreen.tap(350, 355);
   await waitPlaying(113);
   await tap("السورة التالية");
   await waitPlaying(114);
