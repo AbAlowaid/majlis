@@ -54,6 +54,7 @@ import {
   noAvatar,
   couponAt,
   platinumAt,
+  inviteText,
   type Gift,
   type Room,
   type Look,
@@ -1680,7 +1681,7 @@ function App() {
                 </div>
                 <a
                   className="gold"
-                  href={wa(copy.invite + " " + link)}
+                  href={wa(inviteText(r) + "\n\n" + link)}
                   rel="noreferrer"
                 >
                   <SiWhatsapp />
@@ -1693,7 +1694,7 @@ function App() {
                       click={async () => {
                         try {
                           await navigator.share({
-                            text: copy.invite,
+                            text: inviteText(r),
                             url: link,
                           });
                         } catch (err) {

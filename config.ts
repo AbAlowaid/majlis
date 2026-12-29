@@ -168,6 +168,7 @@ export const config = {
       label: "رمضان",
       headline: "عطّر مجلسي",
       opening: "مغرب أول يوم رمضان",
+      inviteTime: "مغرب أول يوم من رمضان 🌙",
       messages: [
         "رمضان مبارك، عسى أيامك كلها طيب وفرح",
         "كل عام وأنت بخير، الله يعيده عليك بالصحة والعافية",
@@ -180,6 +181,7 @@ export const config = {
       label: "العيد",
       headline: "عيديتك عطر",
       opening: "مغرب أول أيام العيد",
+      inviteTime: "مغرب أول أيام العيد 🌙",
       messages: [
         "عيدك مبارك، وعساك من عوّاده",
         "كل عام ووجهك للفرح عنوان",
@@ -1004,3 +1006,21 @@ export const defaults = {
   card: 0,
 };
 export const noAvatar = { avatar: 4, outfit: 0, hair: 0 };
+
+// WhatsApp shows *text* in bold. The link stays alone on the last line.
+export function inviteText(
+  r: Pick<Room, "name" | "season" | "open" | "owner">,
+) {
+  const time = config.seasons[r.season].inviteTime;
+  return [
+    r.owner
+      ? "*ادخل مجلسي واكتب رسالة لي* 💌"
+      : "*ادخل مجلس " + r.name + " واكتب رسالة* 💌",
+    ...(r.open
+      ? []
+      : [
+          (r.owner ? "وماراح اعرف وش كتبت الا مع " : "وماراح تنفتح الا مع ") +
+            time,
+        ]),
+  ].join("\n\n");
+}

@@ -64,6 +64,14 @@ try {
   const invite = p.getByLabel("رابط المجلس", { exact: true });
   await invite.waitFor();
   const link = await invite.inputValue();
+  const chat = new URL(
+    await p.getByText("مشاركة عبر واتساب").getAttribute("href"),
+  );
+  assert.equal(
+    chat.searchParams.get("text"),
+    "*ادخل مجلسي واكتب رسالة لي* 💌\n\nوماراح اعرف وش كتبت الا مع مغرب أول يوم من رمضان 🌙\n\n" +
+      link,
+  );
   await shot(p, "share");
   for (const [label, name] of [
     ["حفظ صورة الستوري", "story.png"],

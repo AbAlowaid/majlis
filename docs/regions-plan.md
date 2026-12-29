@@ -50,6 +50,8 @@ Branch: `majlis-regions`. `main` deploys to production, so merge only finished, 
 
 - **Security review** (29 December 2026). Reviewed the worker, browser code, admin sign-in, dependencies, git history, Vercel settings and database grants. Changes need a same-origin JSON object, recovery keys are saved only once the server verifies them, and new rooms keep the owner key out of the URL. Image rendering, click counts, claims and profile edits have per-address limits. Names can't use invisible characters. Static files get the same basic headers as pages. Admin prize requests show when the first and last gifts arrived. Run `node tests/recovery.mjs` for recovery links. The preview accepts `PORT`, and the browser tests accept `URL`.
 
+- **WhatsApp invitation text**. `inviteText()` in `config.ts` writes the message for WhatsApp and device sharing: a bold first line, the opening time, then the link. Guests sharing another Majlis get its name, and the time is dropped after opening.
+
 ## To do
 
 No remaining items in this plan.

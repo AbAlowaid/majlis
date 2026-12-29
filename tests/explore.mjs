@@ -1,5 +1,6 @@
 ﻿import { chromium } from "playwright";
 import assert from "node:assert/strict";
+import { inviteText } from "../config.ts";
 const browser = await chromium.launch({
   channel: "chrome",
   args: ["--enable-unsafe-swiftshader"],
@@ -61,13 +62,32 @@ try {
     );
     assert.equal(link.pathname, "/send");
     assert(!link.searchParams.has("phone"));
-    assert(
-      link.searchParams
-        .get("text")
-        .includes(
-          await page.getByLabel("رابط المجلس", { exact: true }).inputValue(),
-        ),
-    );
+    const address = await page
+      .getByLabel("رابط المجلس", { exact: true })
+      .inputValue();
+    const text = link.searchParams.get("text");
+    assert(text.endsWith("\n\n" + address));
+    for (const [room, lines] of [
+      [
+        { owner: true },
+        [
+          "*ادخل مجلسي واكتب رسالة لي* 💌",
+          "وماراح اعرف وش كتبت الا مع مغرب أول يوم من رمضان 🌙",
+        ],
+      ],
+      [{ owner: true, open: true }, ["*ادخل مجلسي واكتب رسالة لي* 💌"]],
+      [
+        { owner: false, season: "eid" },
+        [
+          "*ادخل مجلس نورة واكتب رسالة* 💌",
+          "وماراح تنفتح الا مع مغرب أول أيام العيد 🌙",
+        ],
+      ],
+    ])
+      assert.equal(
+        inviteText({ name: "نورة", season: "ramadan", open: false, ...room }),
+        lines.join("\n\n"),
+      );
     assert(!link.href.includes("owner"));
     assert.deepEqual(errors, []);
     console.log(width, "explore, names, WhatsApp link passed");
