@@ -1,0 +1,346 @@
+/* Controls keep their labels alongside familiar symbols. */
+main .invitation {
+  max-height: calc(100dvh - 92px);
+  overflow: auto;
+}
+main .invitation .hero-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  width: 100%;
+  gap: 0;
+  margin: 5px 0 9px;
+  background: #f6ead5;
+  border-radius: 15px;
+}
+main .hero-tools .kicker,
+main .hero-tools .day-picker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  font-weight: 700;
+  color: #184f48;
+  gap: 5px;
+  font-size: clamp(12px, 1vw, 14px);
+}
+main .hero-tools .day-picker {
+  border-inline: 1px solid #dfcaac;
+  color: #703818;
+}
+main .hero-tools :is(button, label):hover {
+  background: #edd9b9;
+  border-radius: 14px;
+}
+main .invitation h1 {
+  font-size: clamp(36px, 3.5vw, 56px);
+}
+main .time p {
+  font-size: 14px;
+}
+main .digits {
+  display: flex;
+  gap: 5px;
+  justify-content: center;
+  margin-top: 6px;
+}
+main .digits > div {
+  border: 1px solid #ebddc5;
+  border-radius: 12px;
+  padding: 4px 0;
+  background: #fffcf5;
+}
+main .digits > div + div:before {
+  display: none;
+}
+main .digits b {
+  font-size: 24px;
+}
+main .milestone {
+  min-height: 44px;
+  gap: 9px;
+  margin: 0;
+}
+main .milestone:after {
+  content: "‹";
+  font: bold 20px Georgia;
+}
+main .progress {
+  height: 6px;
+}
+.invitation footer {
+  padding-top: 5px;
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+.invitation footer :is(button, a) {
+  min-height: 40px;
+  font-size: 13px;
+}
+.invitation footer .coupon-link {
+  color: var(--teal);
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+@media (max-aspect-ratio: 11/10) {
+  main .invitation {
+    max-height: 60dvh;
+  }
+  main .invitation .hero-tools {
+    margin: 2px 0 6px;
+  }
+  main .invitation .controls {
+    gap: 3px;
+  }
+  main .digits b {
+    font-size: 22px;
+  }
+}
+@media (max-width: 360px) {
+  main .invitation {
+    padding-inline: 12px;
+  }
+  main .hero-tools .kicker,
+  main .hero-tools .day-picker {
+    font-size: 12px;
+    gap: 2px;
+  }
+  main .hero-tools .day-picker svg:last-of-type {
+    display: none;
+  }
+}
+.quick-hint {
+  line-height: 1.7;
+  color: #614631;
+}
+.panel .customize {
+  border: 1px solid #e7d4b6;
+  background: #fffaf0;
+  border-radius: 16px;
+  padding: 0 12px;
+}
+.customize > summary,
+.member-actions,
+.member-actions button,
+.region-select,
+.member-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.panel .customize > summary {
+  list-style: none;
+  color: var(--teal);
+  min-height: 56px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.customize > summary::-webkit-details-marker {
+  display: none;
+}
+.customize > summary:after {
+  content: "+";
+  font-size: 22px;
+  margin-inline-start: auto;
+}
+.customize[open] > summary:after {
+  content: "−";
+}
+.customize summary small,
+.member-title span {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.customize[open] details {
+  margin-block: 16px;
+}
+.panel .family-editor {
+  gap: 9px;
+  text-align: start;
+}
+.family-editor .region-select {
+  display: flex;
+  flex-direction: row;
+  font-weight: 700;
+  font-size: 15px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e7d4b6;
+}
+.region-select select {
+  margin-inline-start: auto;
+  width: 46%;
+  padding: 6px 12px;
+  background: #fffdf7;
+  border: 1px solid #d5b588;
+  border-radius: 12px;
+  color: var(--teal);
+  font: inherit;
+}
+.region-select select,
+.family-editor .region-row button,
+.member-actions button,
+.family-fields select {
+  min-height: 44px;
+}
+.member-title {
+  justify-content: space-between;
+  font-size: 14px;
+}
+.family-editor .members {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+.family-editor .members button {
+  min-width: 60px;
+  flex: 1 1 20%;
+  max-width: 100%;
+  font-size: 14px;
+}
+.member-actions {
+  justify-content: space-between;
+}
+.member-actions button {
+  color: var(--teal);
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding-inline: 5px;
+}
+.member-actions button[aria-label="احذف الفرد"] {
+  color: #983823;
+}
+.family-editor .wardrobe {
+  border-block: 1px solid #e7d4b6;
+  gap: 0;
+  overflow: visible;
+}
+.family-editor .wardrobe button {
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 8px 0;
+  background: none;
+  color: #71482d;
+  border-radius: 0;
+  font-size: 12px;
+  border-bottom: 3px solid transparent;
+}
+.family-editor .wardrobe button[aria-pressed="true"] {
+  background: #e4f0e7;
+  color: #07544d;
+  border-color: var(--teal);
+}
+.family-editor .family-fields label {
+  font-size: 14px;
+}
+.family-editor .tones button {
+  width: 38px;
+  height: 38px;
+}
+.family-editor .tones button:not(:empty) {
+  width: auto;
+}
+main :is(button, a, summary, select):focus-visible {
+  outline: 3px solid #13827b;
+  outline-offset: 2px;
+}
+.ticket {
+  text-align: center;
+  display: grid;
+  gap: 14px;
+  justify-items: stretch;
+  border: 1px solid #e7c588;
+  border-radius: 22px;
+  padding: 24px 18px;
+  background: radial-gradient(ellipse at top, #ffeaba, #fffaf0 70%);
+}
+.ticket h3 {
+  font:
+    700 30px/1.4 Amiri,
+    serif;
+  color: #6b3616;
+  margin: 0;
+}
+.ticket .medal {
+  display: grid;
+  place-items: center;
+  margin: auto;
+  width: 74px;
+  height: 74px;
+  border: 5px double #fff3c5;
+  border-radius: 50%;
+  color: #fff3c5;
+  background: #126157;
+  box-shadow: 0 5px 12px #713b0a22;
+}
+.ticket .tear {
+  min-height: 62px;
+  border: 2px dashed #ab783d;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--teal);
+  background: #fffefa;
+}
+.ticket .tear strong {
+  font: bold 24px monospace;
+  letter-spacing: 2px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.celebrate {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  pointer-events: none;
+}
+.celebrate i {
+  position: absolute;
+  top: -5%;
+  font: 24px Georgia;
+  color: #ffcf56;
+  text-shadow: 0 0 6px #ffc035;
+}
+.celebrate i:nth-child(3n) {
+  color: #14b49c;
+  font-size: 16px;
+}
+.celebrate i:nth-child(3n + 1) {
+  color: #ff9254;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .celebrate i {
+    animation: shower 1.6s ease-in both;
+  }
+  .ticket .medal,
+  .ticket .tear {
+    animation: unseal 0.58s cubic-bezier(0.2, 0.8, 0.3, 1.36);
+  }
+  @keyframes shower {
+    0% {
+      transform: translateY(0) rotate(0deg);
+      opacity: 0;
+    }
+    15% {
+      opacity: 1;
+    }
+    100% {
+      transform: translate(-45px, 110dvh) rotate(280deg);
+      opacity: 0;
+    }
+  }
+  @keyframes unseal {
+    from {
+      transform: scale(0.65) rotate(-7deg);
+      opacity: 0;
+    }
+  }
+}

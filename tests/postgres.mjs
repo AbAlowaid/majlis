@@ -69,6 +69,20 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
     ASSETS: { fetch: () => new Response("<title>Majlis</title>") },
   };
   let session = "";
+  async function visit() {
+    const response = await worker.fetch(
+      new Request("http://localhost/api/home", {
+        headers: { cookie: "__Host-majlis=obsolete" },
+      }),
+      env,
+    );
+    const value = response.headers.get("set-cookie");
+    assert.match(
+      value,
+      /^__Host-majlis-v2=[a-f0-9]{64}; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=15552000$/,
+    );
+    return value.split(";")[0];
+  }
   async function request(path, body, key = "", status = 200) {
     const r = await worker.fetch(
       new Request("http://localhost/api/" + path, {
@@ -76,7 +90,7 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
         body: body ? JSON.stringify(body) : undefined,
         headers: {
           "Content-Type": "application/json",
-          cookie: "__Host-majlis=" + session,
+          cookie: session,
           "CF-Connecting-IP": session || "local",
           Authorization: "Bearer " + key,
         },
@@ -106,6 +120,7 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
         method: body ? "POST" : "GET",
         headers: {
           "Content-Type": "application/json",
+          cookie: locked.headers.get("set-cookie").split(";")[0],
           Authorization: "Bearer " + token,
         },
         body: body ? JSON.stringify(body) : undefined,
@@ -124,11 +139,13 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
   assert.equal((await production("admin", admin, {})).counts.rooms, 0);
   const look = { name: "محمد", avatar: 0, outfit: 1, hair: 2 };
   const family = [{ kind: 2, skin: 3, dress: 2, hair: 1, extra: 2 }];
+  session = await visit();
   const { id, secret } = await request("create", {
     ...look,
     family,
     region: 3,
   });
+  session = await visit();
   assert.deepEqual((await request("room/" + id)).family, family);
   await request("profile/" + id, { family, region: 1 }, "", 403);
   await request("profile/" + id, { family, region: 1 }, secret);
@@ -210,57 +227,61 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
   assert.equal((await room()).gifts[0].opened, 1);
   await request("delete/" + id, {}, secret);
   await request("room/" + id, undefined, "", 404);
-  env.GOOGLE_CLIENT_ID = "test.apps.googleusercontent.com";
-  const callback = await worker.fetch(
-    new Request("https://majlis.example/api/google"),
-    env,
-  );
-  assert.equal(callback.status, 200);
-  assert.equal(callback.headers.get("referrer-policy"), "no-referrer");
-  assert.match(callback.headers.get("content-type"), /text\/html/);
+  session = "";
   await request("create", look, "", 401);
   await request("send/" + sender.id, gift, "", 401);
-  await request("login", { credential: "bad" }, "", 401);
-  const signIn = async (uid, contact = true) => {
-    session = randomUUID();
-    const { createHash } = await import("node:crypto");
-    await query("INSERT INTO majlis.sessions VALUES($1,$2,$3)", [
-      createHash("sha256").update(session).digest("hex"),
-      uid,
-      Date.now() + 100000,
-    ]);
-    if (!contact) return;
-    await request("contact", {
-      name: "محمد",
-      city: "الرياض",
-      phone: "0501234567",
-      marketing: false,
-    });
-  };
-  await signIn("owner");
+  await request("login", { credential: "bad" }, "", 404);
+  await request(
+    "admin",
+    {
+      action: "save",
+      ramadan: "2099-01-01",
+      eid: "2099-01-01",
+      coupon: "TEST-ONLY",
+    },
+    admin,
+  );
+  session = await visit();
   const sid = session;
   const win = await request("create", look);
   await request("send/" + win.id, gift, "", 403);
-  await request("claim/" + win.id, {}, "", 409);
+  const contact = {
+    name: "محمد",
+    city: "الرياض",
+    phone: "0501234567",
+    marketing: false,
+  };
+  await request("contact/" + win.id, contact, "", 403);
   for (let i = 0; i < 30; i++) {
-    // Contact details are optional, so every other guest skips them.
-    await signIn("guest" + i, i % 2 === 0);
+    session = await visit();
     await request("send/" + win.id, gift);
     await request("send/" + win.id, { ...gift, sender: "بديل" }, "", 409);
+    if (i === 8 || i === 9) {
+      assert.equal((await request("room/" + win.id)).account.coupon, "");
+      session = sid;
+      const own = await request("room/" + win.id);
+      assert.equal(own.account.coupon, i === 9 ? "TEST-ONLY" : "");
+      assert.equal(own.gifts[0].message, undefined);
+      assert.equal(own.gifts[0].perfume, undefined);
+    }
   }
   await request("claim/" + win.id, {}, "", 403);
   session = "";
   const visitor = await request("room/" + win.id);
   assert.equal(visitor.account.count, 30);
-  assert.equal(visitor.account.participant, null);
+  assert.equal(visitor.account.participant, false);
   assert(!JSON.stringify(visitor).includes("501234567"));
   session = sid;
+  await request("contact/" + win.id, contact);
+  assert(
+    !JSON.stringify(await request("room/" + win.id)).includes("501234567"),
+  );
   const voucher = await request("claim/" + win.id, {});
   assert.equal((await request("claim/" + win.id, {})).code, voucher.code);
   const reward = (await request("admin", {}, admin)).rewards[0];
   assert.equal(reward.code, voucher.code);
   await request("admin", { action: "redeem", id: voucher.code }, admin);
   await request("admin", { action: "redeem", id: voucher.code }, admin, 409);
-  await request("logout", {});
+  await query("DELETE FROM majlis.sessions");
   assert.equal((await request("room/" + win.id)).owner, false);
 });

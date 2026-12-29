@@ -40,10 +40,17 @@ after(async () => {
   await app?.stop();
 });
 async function request(path, body, key = "", status = 200) {
+  const cookie =
+    body && (path === "create" || path.startsWith("send/"))
+      ? (await fetch(origin + "/api/home")).headers
+          .get("set-cookie")
+          .split(";")[0]
+      : "";
   const r = await fetch(origin + "/api/" + path, {
     method: body ? "POST" : "GET",
     headers: {
       "Content-Type": "application/json",
+      cookie,
       Authorization: "Bearer " + key,
     },
     body: body ? JSON.stringify(body) : undefined,
@@ -207,7 +214,8 @@ test("production mode rejects demo unlock and fails closed without Turnstile", a
     await schedule("2099-02-08");
     const trial = await fetch(url + "/demo");
     assert.equal(trial.status, 404);
-    const r = await (await fetch(url + "/api/home?preview=1")).json();
+    const welcome = await fetch(url + "/api/home?preview=1");
+    const r = await welcome.json();
     assert.equal(r.local, false);
     assert.equal(r.demo, false);
     assert.equal(r.official, true);
@@ -234,7 +242,10 @@ test("production mode rejects demo unlock and fails closed without Turnstile", a
     assert.ok(r.gifts.every((g) => !("message" in g) && !("perfume" in g)));
     const post = await fetch(url + "/api/create", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        cookie: welcome.headers.get("set-cookie").split(";")[0],
+      },
       body: JSON.stringify(look),
     });
     assert.equal(post.status, 403);

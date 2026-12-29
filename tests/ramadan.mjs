@@ -21,9 +21,9 @@ try {
   await scene.waitFor();
   await p.waitForTimeout(1250);
   for (const [x, y, id] of [
-    [273, 338, "light"],
-    [296, 98, "cannon"],
-    [165, 275, "family1"],
+    [274, 320, "light"],
+    [296, 87, "cannon"],
+    [157, 249, "family1"],
   ]) {
     await p.touchscreen.tap(x, y);
     assert.equal(await scene.getAttribute("data-last-action"), id);

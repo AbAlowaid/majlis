@@ -478,28 +478,6 @@ main.inside .scenery {
   position: static;
 }
 
-.contact-card .google-login {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  padding: 10px 18px;
-  border: 1px solid #747775;
-  border-radius: 28px;
-  background: #fff;
-  color: #1f1f1f;
-  min-height: 48px;
-  font-size: 15px;
-  width: 100%;
-  transition: background 0.16s;
-}
-.google-login:hover {
-  background: #f2f7fc;
-}
-.google-login:disabled {
-  opacity: 0.7;
-}
-
 .family-editor {
   grid-template-columns: minmax(0, 1fr);
 }

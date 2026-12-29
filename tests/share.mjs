@@ -1,7 +1,8 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const url = process.env.URL;
-if (!/^https:\/\/[a-z-]+\.trycloudflare\.com$/.test(url))
+const local = /^http:\/\/localhost:\d+$/.test(url);
+if (!local && !/^https:\/\/[a-z-]+\.trycloudflare\.com$/.test(url))
   throw Error("Use a Quick Tunnel URL");
 const browser = await chromium.launch({
   channel: "chrome",
@@ -24,11 +25,14 @@ try {
   assert.equal(await page.title(), "مجلس جزل");
   await page.screenshot({ path: "qa/public.png" });
   for (const path of ["/admin", "/api/admin"])
-    assert.equal((await page.request.get(url + path)).status(), 404);
+    assert.equal(
+      (await page.request.get(url + path)).status(),
+      local && path === "/admin" ? 200 : 404,
+    );
   const sample = await (
     await page.request.get(url + "/api/home?preview=1")
   ).json();
-  assert.equal(sample.local, false);
+  assert.equal(sample.local, local);
   assert.equal(sample.open, true);
   assert.ok(sample.demo && sample.gifts.length > 0);
   await page.getByRole("link", { name: "جرّب الفتح" }).click();

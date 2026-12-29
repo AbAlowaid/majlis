@@ -88,8 +88,7 @@ export default function Admin() {
                       {v.name} · {v.city} · <bdi>{v.phone}</bdi>
                     </b>
                     <p>
-                      {v.code} ·{" "}
-                      <a href={"/m/" + v.room}>{v.total} هدية موثقة</a>
+                      {v.code} · <a href={"/m/" + v.room}>{v.total} هدية</a>
                     </p>
                     <button
                       disabled={busy || !!v.redeemed || v.total < 30}
@@ -157,12 +156,20 @@ export default function Admin() {
             <hr />
             <form onSubmit={save}>
               <h3>{C.ui.schedule}</h3>
-              {["ramadan", "eid", "code", "expires"].map((k, i) => (
+              {["ramadan", "eid", "code", "expires", "coupon"].map((k, i) => (
                 <label key={k}>
-                  {[C.ui.ramadan, C.ui.eid, C.ui.coupon, C.ui.until][i]}
+                  {
+                    [
+                      C.ui.ramadan,
+                      C.ui.eid,
+                      C.ui.coupon,
+                      C.ui.until,
+                      "كوبون المتجر عند ١٠ هدايا",
+                    ][i]
+                  }
                   <input
                     name={k}
-                    type={i === 2 ? "text" : "date"}
+                    type={i === 2 || i === 4 ? "text" : "date"}
                     defaultValue={
                       i < 2 ? data.settings[k].slice(0, 10) : data.settings[k]
                     }

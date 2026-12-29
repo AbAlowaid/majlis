@@ -40,7 +40,7 @@ const localOrigin = "http://127.0.0.1:" + worker.port;
 const publicRoutes =
   /^\/(?:demo|how|privacy|store|m\/(?:example|[0-9a-f]{32})|og\/(?:home|example|[0-9a-f]{32})\.(?:png|jpg)|go\/\d+\/(?:open|catalog|sent|picker)|api\/(?:home|room\/(?:example|[0-9a-f]{32})))?$/;
 const forms =
-  /^\/api\/(?:create|(?:send|report)\/(?:example|[0-9a-f]{32})|(?:delete|remove|open|profile)\/[0-9a-f]{32})$/;
+  /^\/api\/(?:create|(?:send|report)\/(?:example|[0-9a-f]{32})|(?:contact|claim|delete|remove|open|profile)\/[0-9a-f]{32})$/;
 const types = {
   js: "text/javascript",
   css: "text/css",
@@ -132,6 +132,7 @@ const app = createServer(async (req, res) => {
     if (hit.get(ip) > 240) return stop(429);
     const headers = { "CF-Connecting-IP": ip };
     const bearer = req.headers.authorization;
+    if (req.headers.cookie) headers.cookie = req.headers.cookie;
     if (bearer && path.startsWith("/api/")) headers.authorization = bearer;
     let body;
     if (post) {
@@ -165,6 +166,7 @@ const app = createServer(async (req, res) => {
     if (reply.status >= 500) return stop(502);
     for (const k of [
       "content-type",
+      "set-cookie",
       "content-security-policy",
       "cache-control",
     ])

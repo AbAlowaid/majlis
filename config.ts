@@ -1,4 +1,5 @@
 export type Season = "ramadan" | "eid";
+export const couponAt = 10;
 export const platinumAt = 30;
 export type Member = {
   name?: string;
@@ -558,8 +559,9 @@ export const config = {
   stages: [
     [3, "سجادة"],
     [8, "ثريّا"],
+    [couponAt, "كوبون المتجر"],
     [15, "نافورة"],
-    [platinumAt, "مفأجأة"],
+    [platinumAt, "مفاجأة"],
   ] as [number, string][],
   copy: {
     give: "حط عطرك",
@@ -969,14 +971,8 @@ export type Gift = Wrap & {
 };
 export type Room = Look & {
   account?: {
-    client: string;
-    signed: boolean;
-    participant: null | {
-      name: string;
-      city: string;
-      phone: string;
-      marketing: number;
-    };
+    coupon: string;
+    participant: boolean;
     sent: boolean;
     count: number;
     claim: null | { code: string; redeemed: number | null };

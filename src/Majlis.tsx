@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
 import {
+  UserRound,
+  Shirt,
+  Scissors,
+  Crown,
+  Glasses,
+  MapPin,
   Sunrise,
   Sun,
   Sunset,
@@ -153,19 +159,25 @@ export function Editor({
   }
   return (
     <div className="family-editor">
-      <div className="region-row">
-        {C.regions.map((s, j) => (
-          <button
-            key={s}
-            aria-pressed={(look.region ?? 0) === j}
-            onClick={() => {
-              overview();
-              set({ ...look, region: j });
-            }}
-          >
-            {s}
-          </button>
-        ))}
+      <label className="region-select">
+        <MapPin size={18} /> طابع المجلس
+        <select
+          value={look.region ?? 0}
+          onChange={(e) => {
+            overview();
+            set({ ...look, region: Number(e.target.value) });
+          }}
+        >
+          {C.regions.map((s, j) => (
+            <option value={j} key={s}>
+              {s}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="member-title">
+        <b>اختر فرد للتعديل</b>
+        <span>{list.length} من 6</span>
       </div>
       <div className="region-row members">
         {list.map((v, j) => (
@@ -173,6 +185,8 @@ export function Editor({
             {v.name?.trim() || C.avatars[v.kind]} {j + 1}
           </button>
         ))}
+      </div>
+      <div className="member-actions">
         {list.length < 6 && (
           <button
             aria-label="أضف فرد"
@@ -181,7 +195,7 @@ export function Editor({
               pick(list.length);
             }}
           >
-            <Plus size={17} />
+            <Plus size={17} /> أضف فرد
           </button>
         )}
         {list.length > 1 && (
@@ -192,24 +206,35 @@ export function Editor({
               pick(Math.max(0, i - 1));
             }}
           >
-            <Trash2 size={16} />
+            <Trash2 size={16} /> حذف المحدد
           </button>
         )}
       </div>
 
       <div className="region-row wardrobe" aria-label="تعديل الفرد">
-        {tabs.map((t) => (
-          <button
-            key={t}
-            aria-pressed={t === tab}
-            onClick={() => {
-              pick(i);
-              choose(t);
-            }}
-          >
-            {t}
-          </button>
-        ))}
+        {tabs.map((t) => {
+          const Icon =
+            {
+              الشخصية: UserRound,
+              اللبس: Shirt,
+              الشعر: Scissors,
+              الغطاء: Crown,
+              الإضافات: Glasses,
+            }[t] ?? UserRound;
+          return (
+            <button
+              key={t}
+              aria-pressed={t === tab}
+              onClick={() => {
+                pick(i);
+                choose(t);
+              }}
+            >
+              <Icon size={19} />
+              {t}
+            </button>
+          );
+        })}
       </div>
       {tab === "الشخصية" && (
         <>

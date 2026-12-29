@@ -54,6 +54,7 @@ try {
   await shot(p, "home");
   await button(p, "افتح مجلسك");
   await p.getByPlaceholder(C.ui.nameHint).fill("سلمان");
+  await p.locator(".customize > summary").click();
   await p.locator(".relative-name input").fill("فهد");
   await p.getByText(C.ui.avatar, { exact: true }).click();
   await button(p, "رجل");

@@ -5,7 +5,7 @@ Branch: `majlis-regions`. `main` deploys to production, so merge only finished, 
 ## Done
 
 - `config.ts`: optional wardrobe traits on `Member`, their labels, and `traits` (limits).
-- `worker/index.ts`: validates the new traits. Sending and creating need Google sign-in only; contact details are optional. Claiming a prize still needs them. City may be blank.
+- `worker/index.ts`: validates the new traits. A browser session lasts 180 days. Only the 30-gift claim needs contact details.
 - `src/wardrobe.ts`: `outfit(member, region)` resolves a member to a full regional outfit, keeping old saved rooms valid. Choices left over from another character fall back to the region.
 - `src/craft.ts`: `finish()` merges small moving parts into one mesh per joint; `"~#hex"` paints two-sided cloth.
 - `tests/shot.mjs`: screenshots by region, time, size and angle.
@@ -22,8 +22,8 @@ Branch: `majlis-regions`. `main` deploys to production, so merge only finished, 
 - Item 8. **Surroundings**: near houses against the courtyard walls, denser outer ring, painted panorama cylinders (region and time of day) for depth, soft cloud sprites, ground detail, distant minaret, sea or mountains by region.
 - Item 9. **Life**. The visitor greets the family, pours coffee, sits and leaves. Tap the door for a visit, the left shutter for a wave or the cannon for fireworks. A child with a free hand on the left can fetch water. Outside, a child plays among the camels with a lamb and kite. A drummer appears at night. Editing and reduced motion suspend these scenes.
 - Item 10. **TV sound**: ambience drops to 10% up close or 18% at a distance. Distant TV retains 80% volume.
-- Item 11. **Contact form**: optional after Google sign-in with one-tap return to the draft. Prize recipients can fill it in later.
-- Item 12. **Verification**. Reviewed all five regional views at 390 × 844 and 1366 × 768 in Chrome, including the east and north reverse views. Checked wardrobe changes, long names, the live roof sign and reduced motion. The browser suites use emulated phones. Google login is mocked and the public sharing flow was exercised locally.
+- Item 11. **Contact form** at the 30-gift WhatsApp claim. The private 10-gift coupon is configured separately in Admin.
+- Item 12. **Verification**. Reviewed all five regional views at 390 × 844 and 1366 × 768 in Chrome, including the east and north reverse views. Checked wardrobe changes, long names, the live roof sign and reduced motion. The browser suites use emulated phones. The public sharing flow was exercised locally.
 
 ### Courtyard follow-up
 
@@ -32,6 +32,10 @@ Branch: `majlis-regions`. `main` deploys to production, so merge only finished, 
 - JZL logo inlaid on the tabletop, short cuffs, a roaming cat and independently timed camel walks inside the camp clearing.
 - WhatsApp links pass the message without a phone number to WhatsApp Web on desktop and the WhatsApp send endpoint on mobile. Device sharing is available where supported. Recipient selection belongs to WhatsApp.
 - Run `node tests/explore.mjs` against the preview and `node tests/animals.mjs` for motion clearance.
+
+- Lowered both ambient loops to about one third of their previous gain.
+
+- **Launch UI**. Name-only creation, optional wardrobe, labelled family actions, segmented scene controls and countdown. New gifts and the 10-gift coupon celebrate with motion-aware sparkles. The 30-gift WhatsApp handoff remains separate.
 
 ## To do
 
@@ -48,4 +52,4 @@ Belts, jewellery and children's clothes were not covered there, so those are des
 
 ## Running it
 
-`npm ci`, `npm run build`, `node preview/serve.mjs` then http://localhost:8000. Browser tests use Chrome through Playwright. Run `node tests/regions.mjs` and `node tests/editor.mjs` with the preview running. The screenshots go to `qa/`. Run `node tests/google.mjs` for both the saved-profile and skip paths. `Photos/` and `Videos/` on the original laptop are untracked originals; the site uses the copies in `public/jazl`.
+`npm ci`, `npm run build`, `node preview/serve.mjs` then http://localhost:8000. Browser tests use Chrome through Playwright. Run `node tests/regions.mjs` and `node tests/editor.mjs` with the preview running. The screenshots go to `qa/`. Run `npm run test:postgres` for cookie sessions, duplicate protection and both reward thresholds. `Photos/` and `Videos/` on the original laptop are untracked originals; the site uses the copies in `public/jazl`.

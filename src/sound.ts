@@ -1,7 +1,7 @@
 // The wind and distant birds have different loop lengths so they drift naturally.
 const levels = {
-  courtyard: 0.27,
-  dusk: 0.35,
+  courtyard: 0.085,
+  dusk: 0.12,
   glass: 0.26,
   lid: 0.39,
   spray: 0.38,

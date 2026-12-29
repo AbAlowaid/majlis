@@ -1,5 +1,4 @@
-import { resumeGoogle, finishGoogle } from "./google";
-import { AccountForm, Prize } from "./Account";
+import { Prize } from "./Account";
 import { Editor, Social, Gallery, usePeriod } from "./Majlis";
 import { SiWhatsapp } from "react-icons/si";
 import { familyDefaults } from "../config";
@@ -16,6 +15,8 @@ import {
   EyeOff,
   AudioLines,
   Rotate3d,
+  UsersRound,
+  TicketPercent,
   VolumeX,
   Share2,
   Gift as Present,
@@ -49,6 +50,7 @@ import {
   config as C,
   defaults,
   noAvatar,
+  couponAt,
   platinumAt,
   type Gift,
   type Room,
@@ -81,7 +83,7 @@ const initial =
     : "";
 if (initial && /^[a-f0-9]{32}$/.test(id) && /^[a-f0-9]{32}$/.test(initial)) {
   storage.put(id, initial);
-  storage.put("mine", id);
+  storage.put("mine-v2", id);
   history.replaceState(null, "", location.pathname);
 }
 const brandAccess =
@@ -311,80 +313,83 @@ function Perfume({
     </div>
   );
 }
-const back = resumeGoogle(),
-  draft = back?.draft;
 function App() {
   const [room, setRoom] = useState<Room>(),
     [err, error] = useState(""),
     [page, setPage] = useState(
-      back
-        ? draft?.page || "حسابي"
-        : initial && sharing
-          ? C.ui.sharing
-          : loc === "/how"
-            ? C.ui.help
-            : loc === "/privacy"
-              ? C.ui.privacy
-              : loc === "/store"
-                ? C.ui.store
-                : "",
+      initial && sharing
+        ? C.ui.sharing
+        : loc === "/how"
+          ? C.ui.help
+          : loc === "/privacy"
+            ? C.ui.privacy
+            : loc === "/store"
+              ? C.ui.store
+              : "",
     );
   const [quiet, mute] = useState(true),
     [boom, blast] = useState(false),
     [busy, lock] = useState(false),
     [toast, say] = useState(""),
     [motion, move] = useState("");
-  const [gift, pack] = useState(draft?.gift ?? defaults),
+  const [gift, pack] = useState(defaults),
     [tab, change] = useState(0),
-    [message, write] = useState(draft?.message ?? ""),
-    [sender, sign] = useState(draft?.sender ?? ""),
-    [name, nameRoom] = useState(draft?.name ?? "");
+    [message, write] = useState(""),
+    [sender, sign] = useState(""),
+    [name, nameRoom] = useState("");
   const [selected, choose] = useState(""),
-    [look, style] = useState<Look>(draft?.look ?? noAvatar),
-    [claim, setClaim] = useState(draft?.claim ?? ""),
+    [look, style] = useState<Look>(noAvatar),
+    [claim, setClaim] = useState(""),
     [challenge, verify] = useState(""),
     [reset, retry] = useState(0),
     [opened, mark] = useState<string[]>([]);
   const { period, selector } = usePeriod();
   const [custom, setCustom] = useState<Look | null>(null);
   const [tv, showTV] = useState(false);
-  const resumePage = useRef(draft?.resume ?? "");
   const [category, setCategory] = useState(0);
   const [portrait, zoomMember] = useState(true);
-  const [member, pickMember] = useState(draft?.member ?? 0);
-  const progress = {
-    page,
-    resume: resumePage.current,
-    gift,
-    message,
-    sender,
-    name,
-    look,
-    claim,
-    member,
-  };
+  const [member, pickMember] = useState(0);
   const prizePage = "جائزة جزل",
-    accountPage = "حسابي";
+    couponPage = "كوبون المتجر";
+  const coupon = room?.owner && !room.official ? room.account?.coupon : "";
+  const [burst, sparkle] = useState(0);
+  const [unwrapped, unwrap] = useState(false);
+  useEffect(() => {
+    if (!burst) return;
+    const timer = window.setTimeout(() => sparkle(0), 2200);
+    return () => window.clearTimeout(timer);
+  }, [burst]);
   const eligible =
     room?.account &&
     room.owner &&
     !room.official &&
     room.account.count >= platinumAt;
+
   const shown = useRef("");
   useEffect(() => {
-    if (
-      eligible &&
-      room &&
-      !page &&
-      !tv &&
-      !busy &&
-      shown.current !== room.id &&
-      !room.account?.claim?.redeemed
-    ) {
-      shown.current = room.id;
-      go(prizePage);
-    }
-  }, [eligible, room?.id, page, tv, busy]);
+    if (!room || page || tv || busy) return;
+    const reward =
+      eligible && !room.account?.claim?.redeemed
+        ? prizePage
+        : coupon
+          ? couponPage
+          : "";
+    if (!reward || shown.current === reward || storage.get(reward + room.id))
+      return;
+    shown.current = reward;
+    storage.put(reward + room.id, "1");
+    if (reward === prizePage) storage.put(couponPage + room.id, "1");
+    sparkle(Date.now());
+    go(reward);
+  }, [
+    eligible,
+    coupon,
+    room?.id,
+    room?.account?.claim?.redeemed,
+    page,
+    tv,
+    busy,
+  ]);
   const editing = page === "أهل المجلس";
   const designing = editing || page === C.ui.create;
   const examples = useRef<Gift[]>([]);
@@ -419,7 +424,7 @@ function App() {
     resumeRadio = useRef(false),
     timer = useRef(0),
     last = useRef(0);
-  const mine = storage.get("mine");
+  const mine = storage.get("mine-v2");
   function notify(s: string) {
     say(s);
     window.clearTimeout(timer.current);
@@ -450,8 +455,6 @@ function App() {
     televisionClick();
   }
   function go(s = "") {
-    if (s === "تأكيد المشاركة") resumePage.current = page;
-    if (!s && page === "تأكيد المشاركة") s = resumePage.current;
     if (s) {
       say("");
       radio.pause();
@@ -510,16 +513,13 @@ function App() {
         setTimeout(() => blast(false), 2500);
         sound("cannon");
       }
-      if (back && !latest.current) {
-        if (back.error) notify(back.error);
-        else if (!r.account?.signed)
-          notify("اسمح بملفات تعريف الارتباط وجرّب مرة ثانية");
-        else if (r.account.participant && draft?.resume) {
-          if (!sender) sign(r.account.participant.name);
-          if (!name) nameRoom(r.account.participant.name);
-          go(draft.resume);
-        }
-      }
+      const previous = latest.current;
+      if (
+        previous &&
+        r.gifts.length > previous.gifts.length &&
+        (r.owner || r.demo)
+      )
+        sparkle(Date.now());
       latest.current = r;
       setRoom(r);
       error("");
@@ -670,7 +670,7 @@ function App() {
   function create() {
     zoomMember(false);
     pickMember(0);
-    nameRoom(sender || r.account?.participant?.name || "");
+    nameRoom(sender);
     go(C.ui.create);
   }
   function give() {
@@ -683,7 +683,6 @@ function App() {
       go(C.ui.sharing);
       return;
     }
-    if (!sender && r.account?.participant) sign(r.account.participant.name);
     change(0);
     go(C.ui.wrap);
   }
@@ -693,6 +692,7 @@ function App() {
     say("");
     choose(gid);
     if (available) {
+      if (!done(list.find((g) => g.id === gid)!)) sparkle(Date.now());
       go(C.ui.received);
       move("reveal");
       if (!r.demo)
@@ -739,6 +739,7 @@ function App() {
         new Promise((resolve) => setTimeout(resolve, 890)),
         refresh(),
       ]);
+      sparkle(Date.now());
       move("placed");
       await new Promise((resolve) => setTimeout(resolve, 620));
       go(C.ui.sent);
@@ -754,7 +755,7 @@ function App() {
         claim,
       });
       storage.put(result.id, result.secret);
-      storage.put("mine", result.id);
+      storage.put("mine-v2", result.id);
       location.assign("/m/" + result.id + "?share=1#owner=" + result.secret);
     });
   }
@@ -800,17 +801,7 @@ function App() {
   const challengeEl = (
     <Challenge site={r.sitekey} token={verify} reset={reset} />
   );
-  const needsProfile = r.account && !r.account.signed;
-  const verified = (!r.sitekey || !!challenge) && !needsProfile;
-  const identity =
-    r.account && needsProfile ? (
-      <Button cls="gold" click={() => go("تأكيد المشاركة")}>
-        متابعة بحساب Google
-        <ChevronLeft size={18} />
-      </Button>
-    ) : (
-      challengeEl
-    );
+  const verified = !r.sitekey || !!challenge;
   function toggleAudio() {
     if (!quiet || radio.active) {
       resumeRadio.current = radio.active;
@@ -874,6 +865,22 @@ function App() {
       }
     >
       <div className="scenery" />
+      {burst > 0 && (
+        <div key={burst} aria-hidden="true" className="celebrate">
+          {Array.from({ length: page === couponPage ? 44 : 24 }, (_, i) => (
+            <i
+              key={i}
+              style={{
+                left: ((i * 37) % 100) + "%",
+                animationDelay: ((i * i * 97 + 13 * i) % 560) + "ms",
+                animationDuration: 1 + (i % 7) * 0.1 + "s",
+              }}
+            >
+              ✦
+            </i>
+          ))}
+        </div>
+      )}
       {!page && !tv && <RadioPlayer radio={radio} />}
       {!page && greeting > 0 && (
         <span className="welcome" role="status" key={greeting}>
@@ -886,23 +893,17 @@ function App() {
           <div className="hero">
             {r.season === "eid" && <strong>{season.headline}</strong>}
             <div className="hero-tools">
-              <button
-                className="kicker"
-                onClick={() =>
-                  r.official && !actual && !r.owner ? give() : go(C.ui.inbox)
-                }
-              >
-                <Present size={17} />
-                {r.official && !actual && !r.owner
-                  ? C.ui.firstGift
-                  : actual +
+              <button className="kicker" onClick={() => go(C.ui.inbox)}>
+                <Present size={18} />
+                {actual
+                  ? actual +
                     " " +
-                    (actual > 2 && actual <= 10 ? C.ui.gifts : C.ui.gift)}{" "}
-                <ChevronLeft size={14} />
+                    (actual > 2 && actual <= 10 ? C.ui.gifts : C.ui.gift)
+                  : "الهدايا"}
               </button>
               {selector}
               <button className="kicker" onClick={() => customize(0)}>
-                <Rotate3d size={17} />
+                <UsersRound size={18} />
                 أهل المجلس
               </button>
             </div>
@@ -939,13 +940,15 @@ function App() {
                         (stage[0] - n) +
                         (" " +
                           (stage[0] - n > 10 ? C.ui.gift : C.ui.gifts))}{" "}
-                  {stage[0] === platinumAt
-                    ? C.ui.surpriseOn
-                    : stage[0] === 8
-                      ? C.ui.lightsOn
-                      : stage[0] === 3
-                        ? C.ui.rugOn
-                        : C.ui.waterOn}
+                  {stage[0] === couponAt
+                    ? "وتفتح كوبون المتجر"
+                    : stage[0] === platinumAt
+                      ? C.ui.surpriseOn
+                      : stage[0] === 8
+                        ? C.ui.lightsOn
+                        : stage[0] === 3
+                          ? C.ui.rugOn
+                          : C.ui.waterOn}
                 </>
               ) : (
                 <>
@@ -967,7 +970,7 @@ function App() {
                   </>
                 ) : (
                   <>
-                    <Present />
+                    {r.owner && r.account ? <Share2 /> : <Present />}
                     {r.account?.sent
                       ? "هديتك وصلت ✓"
                       : r.owner && r.account
@@ -1004,10 +1007,9 @@ function App() {
             <button onClick={() => go(C.ui.about)}>
               {r.demo ? C.ui.demo : C.title}
             </button>
-            <span>✦</span>
-            {r.account && (
-              <button onClick={() => go(accountPage)}>
-                {r.account.signed ? accountPage : "دخول"}
+            {coupon && (
+              <button className="coupon-link" onClick={() => go(couponPage)}>
+                <TicketPercent size={18} /> كوبوني
               </button>
             )}
             <button onClick={() => go(C.ui.privacy)}>{C.ui.privacy}</button>
@@ -1328,28 +1330,26 @@ function App() {
                   {r.open ? C.ui.alreadyOpen : copy.hidden}
                 </p>
                 <small>{copy.notice}</small>
-                {identity}
-                {!needsProfile && (
-                  <Button
-                    cls="gold"
-                    disabled={
-                      !verified ||
-                      !!r.account?.sent ||
-                      (!!r.account && r.owner) ||
-                      !message.trim() ||
-                      !sender.trim() ||
-                      busy
-                    }
-                    click={send}
-                  >
-                    <Present />
-                    {r.account?.sent
-                      ? "سبق وأهديت هذا المجلس"
-                      : r.account && r.owner
-                        ? "هذا مجلسك"
-                        : " " + C.ui.send}
-                  </Button>
-                )}
+                {challengeEl}
+                <Button
+                  cls="gold"
+                  disabled={
+                    !verified ||
+                    !!r.account?.sent ||
+                    (!!r.account && r.owner) ||
+                    !message.trim() ||
+                    !sender.trim() ||
+                    busy
+                  }
+                  click={send}
+                >
+                  <Present />
+                  {r.account?.sent
+                    ? "سبق وأهديت هذا المجلس"
+                    : r.account && r.owner
+                      ? "هذا مجلسك"
+                      : " " + C.ui.send}
+                </Button>
               </>
             )}
             {page === C.ui.sent && (
@@ -1430,53 +1430,66 @@ function App() {
                     onChange={(e) => nameRoom(e.target.value)}
                   />
                 </label>
-                <Editor
-                  overview={() => zoomMember(false)}
-                  selected={member}
-                  pick={(i) => {
-                    zoomMember(true);
-                    pickMember(i);
+                <small className="quick-hint">
+                  يكفي تكتب اسمك. نحتفظ بمجلسك على هالمتصفح، وتقدر تعدّل التفاصيل
+                  بعدين.
+                </small>
+                <details
+                  className="customize"
+                  onToggle={(e) => {
+                    if (!e.currentTarget.open) zoomMember(false);
                   }}
-                  look={look}
-                  set={style}
-                />
-                <details>
-                  <summary>{C.ui.avatar}</summary>
-                  <Choices
-                    items={C.avatars}
-                    value={look.avatar}
-                    set={(avatar) => style({ ...look, avatar, hair: 0 })}
+                >
+                  <summary>
+                    <UsersRound size={21} /> خصّص المجلس والعائلة{" "}
+                    <small>اختياري</small>
+                  </summary>
+                  <Editor
+                    overview={() => zoomMember(false)}
+                    selected={member}
+                    pick={(i) => {
+                      zoomMember(true);
+                      pickMember(i);
+                    }}
+                    look={look}
+                    set={style}
                   />
-                  {look.avatar !== 4 && (
-                    <>
-                      <small>{C.ui.outfit}</small>
-                      <Choices
-                        items={[C.ui.ivory, C.ui.navy, C.ui.camel, C.ui.wine]}
-                        colors={C.outfits}
-                        value={look.outfit}
-                        set={(outfit) => style({ ...look, outfit })}
-                      />
-                    </>
-                  )}
-                  {look.avatar === 0 && (
+                  <details>
+                    <summary>{C.ui.avatar}</summary>
                     <Choices
-                      items={C.hair}
-                      value={look.hair}
-                      set={(hair) => style({ ...look, hair })}
+                      items={C.avatars}
+                      value={look.avatar}
+                      set={(avatar) => style({ ...look, avatar, hair: 0 })}
                     />
-                  )}
+                    {look.avatar !== 4 && (
+                      <>
+                        <small>{C.ui.outfit}</small>
+                        <Choices
+                          items={[C.ui.ivory, C.ui.navy, C.ui.camel, C.ui.wine]}
+                          colors={C.outfits}
+                          value={look.outfit}
+                          set={(outfit) => style({ ...look, outfit })}
+                        />
+                      </>
+                    )}
+                    {look.avatar === 0 && (
+                      <Choices
+                        items={C.hair}
+                        value={look.hair}
+                        set={(hair) => style({ ...look, hair })}
+                      />
+                    )}
+                  </details>
                 </details>
-                {identity}
-                {!needsProfile && (
-                  <Button
-                    cls="gold"
-                    disabled={!name.trim() || !verified || busy}
-                    click={make}
-                  >
-                    <LinkIcon />
-                    {" " + C.ui.getLink}
-                  </Button>
-                )}
+                {challengeEl}
+                <Button
+                  cls="gold"
+                  disabled={!name.trim() || !verified || busy}
+                  click={make}
+                >
+                  <LinkIcon />
+                  {" " + C.ui.getLink}
+                </Button>
               </>
             )}
             {page === C.ui.sharing && (
@@ -1640,7 +1653,7 @@ function App() {
                       );
                       if (action === "delete") {
                         storage.put(r.id, "");
-                        if (mine === r.id) storage.put("mine", "");
+                        if (mine === r.id) storage.put("mine-v2", "");
                         location.replace("/");
                         return;
                       }
@@ -1725,10 +1738,12 @@ function App() {
             {page === C.ui.levels && (
               <>
                 {r.account && (
-                  <p>
-                    {n} هدية موثّقة من أصل {actual}. الجائزة للمجالس الشخصية بعد
-                    مراجعة جزل.
-                  </p>
+                  <p>{n} هدية · الكوبون وجائزة الثلاثين لصاحب المجلس الشخصي.</p>
+                )}
+                {coupon && (
+                  <Button cls="gold" click={() => go(couponPage)}>
+                    <TicketPercent /> كوبوني
+                  </Button>
                 )}
                 {eligible && (
                   <Button cls="gold" click={() => go(prizePage)}>
@@ -1784,65 +1799,57 @@ function App() {
                 </Button>
               </>
             )}
-            {page === "تأكيد المشاركة" && r.account && (
-              <>
-                {r.account.participant ? (
-                  <Button cls="gold" click={() => go(resumePage.current)}>
-                    متابعة
-                  </Button>
+            {page === couponPage && coupon && (
+              <section className="ticket">
+                <span className="medal">
+                  <TicketPercent size={36} />
+                </span>
+                <h3>مبروك، جمعت ١٠ هدايا!</h3>
+                <p>لك كوبون خاص تستخدمه عند الدفع في متجر جزل</p>
+                {unwrapped || storage.get("unwrapped" + r.id) ? (
+                  <>
+                    <button className="tear" onClick={() => copyText(coupon)}>
+                      <strong dir="ltr">{coupon}</strong>
+                      <Copy size={18} /> نسخ
+                    </button>
+                    <a
+                      className="gold"
+                      href={C.store}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <Store /> تسوّق من جزل <ArrowUpLeft size={18} />
+                    </a>
+                  </>
                 ) : (
-                  <AccountForm
-                    skip={() => go(resumePage.current)}
-                    draft={progress}
-                    account={r.account}
-                    done={async () => {
-                      await refresh();
-                      if (latest.current?.account?.participant) {
-                        if (!sender)
-                          sign(latest.current.account.participant.name);
-                        if (!name)
-                          nameRoom(latest.current.account.participant.name);
-                        go(resumePage.current);
-                      }
+                  <Button
+                    cls="gold"
+                    click={() => {
+                      unwrap(true);
+                      storage.put("unwrapped" + r.id, "1");
+                      sparkle(Date.now());
+                      sound("open");
                     }}
-                  />
-                )}
-                {!r.account.signed && (
-                  <Button cls="line" click={() => go(resumePage.current)}>
-                    رجوع
+                  >
+                    <Sparkles /> افتح الكوبون الآن
                   </Button>
                 )}
-              </>
-            )}
-            {page === accountPage && r.account && (
-              <AccountForm
-                skip={!r.account.participant ? () => go() : undefined}
-                draft={progress}
-                key={String(r.account.signed)}
-                account={r.account}
-                done={async () => {
-                  await refresh();
-                  if (r.account?.signed) go();
-                }}
-              />
+                <small>تلقاه دايم في «كوبوني» في مجلسك</small>
+              </section>
             )}
             {page === prizePage && eligible && (
-              <Prize
-                draft={progress}
-                room={r}
-                secret={secret}
-                refresh={refresh}
-              />
+              <Prize room={r} secret={secret} refresh={refresh} />
             )}{" "}
             {page === C.ui.privacy && (
               <>
                 <p>{C.ui.privacyContent}</p>
                 <p>
-                  نستخدم معرّف حساب Google لمنع تكرار الهدايا. بيانات التواصل
-                  اختيارية لإرسال هدية أو فتح مجلس. نحتاج الاسم والجوال لاستلام
-                  الجائزة، والمدينة اختيارية. رقمك ومدينتك ما تظهر للزوّار.
-                  التواصل التسويقي اختياري، وتقدر تلغي موافقتك من حسابي. لطلب
-                  حذف البيانات تواصل مع {C.contact.email}.
+                  نحفظ ملف ارتباط لمدة ١٨٠ يوم على هذا المتصفح عشان نتعرّف على
+                  مجلسك ونحدّ من تكرار الهدايا. احتفظ برابط الإدارة الخاص لو غيّرت
+                  جهازك أو مسحت بيانات المتصفح. نحتاج اسمك ورقمك عند استلام
+                  جائزة الثلاثين فقط. مدينتك وموافقتك على العروض اختيارية
+                  وبيانات التواصل ما تظهر للزوّار. لإلغاء الموافقة أو طلب حذف
+                  البيانات تواصل مع {C.contact.email}.
                 </p>
                 <p>{C.ui.privacyKey}</p>
                 <p>{C.ui.privacyTracker}</p>
@@ -1895,12 +1902,11 @@ function App() {
   );
 }
 const root = createRoot(document.getElementById("root")!);
-if (loc === "/api/google") {
-  root.render(<main className="loading">جاري تسجيل الدخول…</main>);
-  finishGoogle().catch(() => location.replace("/#signin-expired"));
-} else root.render(loc === "/admin" ? <Admin /> : <App />);
+root.render(loc === "/admin" ? <Admin /> : <App />);
 import "./tour.css";
 import "./heritage.css";
 
 import "./village.css";
 import "./motion.css";
+
+import "./launch.css";
