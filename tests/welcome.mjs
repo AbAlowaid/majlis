@@ -21,20 +21,32 @@ try {
   await p.locator(".panel input").first().fill("نورة");
   await p.getByRole("button", { name: "جهّز رابط مجلسي" }).click();
   const popup = p.locator(".promise");
-  await popup.waitFor();
+  const close = () =>
+    p.getByRole("button", { name: "إغلاق", exact: true }).click();
+  // The share page comes first and stays free of the popup.
+  await p.locator("#invite-link").waitFor();
   id = new URL(p.url()).pathname.split("/")[2];
-  assert.equal(new URL(p.url()).search, "");
+  await p.waitForTimeout(1200);
+  assert.equal(await popup.count(), 0);
+  await close();
+  await popup.waitFor();
   assert.equal(await popup.locator(".slots span").count(), 10);
   await p.waitForTimeout(700);
   await p.screenshot({ path: "qa/welcome-sparkle.png" });
+  // Going back to share and closing again doesn't repeat it.
   await popup.getByRole("button", { name: "شارك مجلسي" }).click();
-  await p.getByLabel("رابط المجلس", { exact: true }).waitFor();
-  // Refreshing or returning later never shows it again.
-  for (const path of ["/m/" + id, "/m/" + id + "?share=1"]) {
-    await p.goto(origin + path);
-    await p.locator(path.includes("?") ? "#invite-link" : ".cta").waitFor();
-    assert.equal(await popup.count(), 0);
-  }
+  await p.locator("#invite-link").waitFor();
+  await close();
+  await p.locator(".cta").waitFor();
+  await p.waitForTimeout(1200);
+  assert.equal(await popup.count(), 0);
+  await p.reload();
+  await p.locator(".cta").waitFor();
+  await p.waitForTimeout(1200);
+  assert.equal(await popup.count(), 0);
+  // A reload on the share page keeps it due.
+  const due = (page) =>
+    page.evaluate((id) => localStorage.setItem("majlis:goal" + id, "1"), id);
   for (const [width, height] of [
     [320, 568],
     [390, 844],
@@ -42,9 +54,10 @@ try {
     [1366, 768],
   ]) {
     await p.setViewportSize({ width, height });
-    await p.goto(origin + "/m/" + id + "?share=1&new=1");
+    await due(p);
+    await p.reload();
     await popup.waitFor();
-    await p.waitForTimeout(2600);
+    await p.waitForTimeout(2400);
     await p.screenshot({ path: "qa/welcome-" + width + ".png" });
     assert(
       await p.evaluate(
@@ -56,11 +69,12 @@ try {
     const box = await button.boundingBox();
     assert(box.y >= 0 && box.y + box.height <= height, "button " + width);
   }
-  await p.getByRole("button", { name: "إغلاق", exact: true }).click();
-  await p.locator(".cta").waitFor();
   const q = await guest.newPage();
-  await q.goto(origin + "/m/" + id + "?share=1&new=1");
-  await q.locator("#invite-link").waitFor();
+  await q.goto(origin + "/m/" + id);
+  await due(q);
+  await q.reload();
+  await q.locator(".cta").waitFor();
+  await q.waitForTimeout(1200);
   assert.equal(await q.locator(".promise").count(), 0);
   assert.deepEqual(errors, []);
   console.log(

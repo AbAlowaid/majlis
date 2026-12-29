@@ -47,7 +47,6 @@ try {
   await page.getByText("افتح مجلسك", { exact: true }).click();
   await page.locator("input").first().fill("تجربة");
   await page.getByText("جهّز رابط مجلسي").click();
-  await page.locator(".promise .gold").click();
   const input = page.getByLabel("رابط المجلس", { exact: true });
   await input.waitFor({ timeout: 9000 });
   room = await input.inputValue();
@@ -65,6 +64,9 @@ try {
   await visitor.getByText("حط الهدية في المجلس").click();
   await visitor.getByText("افتح مجلسك أنت بعد").waitFor({ timeout: 9000 });
   await page.reload({ waitUntil: "networkidle" });
+  // Reloading on the share page must not lose the coupon popup.
+  await page.locator(".promise").waitFor();
+  await page.getByRole("button", { name: "إغلاق", exact: true }).click();
   assert.equal(
     await page.locator(".hero-tools button").first().innerText(),
     "1 هدية",

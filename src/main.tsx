@@ -79,9 +79,6 @@ for (const [key, color] of Object.entries(C.colors))
 const loc = location.pathname,
   id = loc.startsWith("/m/") ? loc.split("/")[2] : "";
 const sharing = new URLSearchParams(location.search).get("share") === "1";
-// Set only by the redirect that follows creation, then dropped from the address.
-const created =
-  sharing && new URLSearchParams(location.search).get("new") === "1";
 const createdPage = "مجلسك جاهز";
 const validRoom = /^[a-f0-9]{32}$/.test(id);
 const incoming = validRoom
@@ -324,9 +321,7 @@ function App() {
     [err, error] = useState(""),
     [page, setPage] = useState(
       id && sharing
-        ? created
-          ? createdPage
-          : C.ui.sharing
+        ? C.ui.sharing
         : loc === "/how"
           ? C.ui.help
           : loc === "/privacy"
@@ -368,13 +363,18 @@ function App() {
     const timer = window.setTimeout(() => sparkle(0), 2200);
     return () => window.clearTimeout(timer);
   }, [burst]);
-  const welcomed = useRef(false);
+  // A new owner sees the coupon goal once, after closing the share page. It
+  // stays due until then, as phones may reload the tab on return from WhatsApp.
   useEffect(() => {
-    if (!room || !created || welcomed.current) return;
-    welcomed.current = true;
-    if (room.owner && !room.official) sparkle(Date.now());
-    else setPage(C.ui.sharing);
-  }, [room?.id]);
+    if (!room?.owner || room.official || page || tv || busy) return;
+    if (!storage.get("goal" + room.id)) return;
+    const timer = window.setTimeout(() => {
+      storage.put("goal" + room.id, "");
+      sparkle(Date.now());
+      go(createdPage);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [room?.id, room?.owner, page, tv, busy]);
   const eligible =
     room?.account &&
     room.owner &&
@@ -836,11 +836,12 @@ function App() {
       });
       storage.put(result.id, result.secret);
       storage.put("mine-v2", result.id);
+      storage.put("goal" + result.id, "1");
       const fallback =
         storage.get(result.id) === result.secret
           ? ""
           : "#owner=" + result.secret;
-      location.assign("/m/" + result.id + "?share=1&new=1" + fallback);
+      location.assign("/m/" + result.id + "?share=1" + fallback);
     });
   }
   async function copyText(s: string, feedback: string = C.ui.copied) {
