@@ -80,8 +80,50 @@ export function life(
     p.root.scale.setScalar(scale);
     return p;
   }
-  const guest = actor(root, 0, 0.91, 0),
-    hello = greeting(guest.root, "يا هلا والله");
+  const regular = actor(root, 0, 0.91, 0);
+  const fahad = figure(
+    root,
+    b,
+    {
+      ...outfit({ ...familyDefaults[0], head: 1, wear: 1, hold: 2 }, 0),
+      skin: "#cb845e",
+      hair: "#1f181a",
+      dress: "#171721",
+      trim: "#413940",
+      second: "#24232d",
+    },
+    kit,
+    { stands: true, fahad: true },
+  );
+  fahad.root.name = "فهد العويد";
+  fahad.root.scale.setScalar(0.94);
+  const welcome = greeting(regular.root, "يا هلا والله"),
+    intro = greeting(fahad.root, "فهد العويد"),
+    scent = greeting(fahad.root, "طيّبوا المجلس!");
+  const glint = new T.MeshBasicMaterial({ color: "#ffdc76" });
+  const mist = Array.from({ length: 12 }, (_, j) => {
+    const star = group(fahad.bottle!);
+    box(star, glint, 0, 0, 0, 0.07, 0.34, 0.07);
+    box(star, glint, 0, 0, 0, 0.34, 0.07, 0.07);
+    star.rotation.z = j;
+    return star;
+  });
+  // A pair of butterflies visits the window and loops over the cushions.
+  const butterflies = [teal, honey].map((color, i) => {
+    const body = group(root);
+    ball(body, wood, 0, 0, 0, 0.037, 0.044, 0.16);
+    const wings = [-1, 1].map((s) => {
+      const wing = group(body);
+      ball(wing, color, s * 0.143, 0, 0.06, 0.154, 0.029, 0.13);
+      ball(wing, color, s * 0.102, 0, -0.094, 0.104, 0.027, 0.091);
+      ball(wing, ivory, s * 0.196, 0.017, 0.065, 0.047, 0.022, 0.054);
+      return wing;
+    });
+    return { body, wings, delay: 1.1 * i };
+  });
+  let guest = fahad,
+    hello = intro,
+    visits = 0;
   const shade = group(root);
   shadow(shade, 0, 0, 2.6, 1.7, 0.08);
   const neighbour = actor(facade, 3, 0.68);
@@ -203,11 +245,32 @@ export function life(
         knock = -100;
         windowAt = -100;
         shot = -20;
-      } else if (t - started > 26 && (t - knock < 0.6 || idle < 0.5))
+      } else if (t - started > 26 && (t - knock < 0.6 || idle < 0.5)) {
+        guest = t - knock < 0.6 || visits % 2 === 0 ? fahad : regular;
+        visits++;
+        hello = guest === fahad ? intro : welcome;
         started = t;
+      }
+      for (const { body, wings, delay } of butterflies) {
+        const age = (t + 12 - delay) % 29;
+        body.visible = !quiet && age < 12;
+        if (!body.visible) continue;
+        const phase = age * 1.37 + delay;
+        body.position.set(
+          -6.4 + age * 1.09 + 1.28 * Math.sin(phase),
+          4.4 - 1.8 * Math.sin((pi * age) / 12) + 0.48 * Math.sin(phase * 1.7),
+          -11 + 9.8 * Math.sin((pi * age) / 12),
+        );
+        body.rotation.y = phase * 0.6;
+        body.scale.setScalar(ease(age, 0, 1) - ease(age, 11, 12));
+        wings[0].rotation.z = -(wings[1].rotation.z =
+          0.27 + 0.93 * Math.sin(22 * age));
+      }
       const age = t - started,
         here = age < 26;
-      guest.root.visible = shade.visible = here;
+      regular.root.visible = here && guest === regular;
+      fahad.root.visible = here && guest === fahad;
+      shade.visible = here;
       const sit = ease(age, 13.8, 14.5) - ease(age, 15.9, 16.7);
       if (here) {
         const travel =
@@ -229,7 +292,9 @@ export function life(
         guest.root.position.copy(location);
         shade.position.copy(location);
         guest.root.position.y =
-          -floor * 0.91 * (1 - sit) + 0.64 * sit + 0.076 * Math.abs(step);
+          -floor * guest.root.scale.x * (1 - sit) +
+          0.64 * sit +
+          0.076 * Math.abs(step);
         guest.root.rotation.y =
           Math.atan2(direction.x, direction.z) -
           (pi / 2) * (ease(age, 13, 14) + ease(age, 16, 17.1));
@@ -241,9 +306,32 @@ export function life(
         );
         guest.root.rotation.x = 0.28 * serve;
         guest.root.rotation.z = step * 0.042;
-        guest.arm.rotation.x = -0.55 * serve;
+
         const strength = ease(age, 3.6, 4.3) - ease(age, 5.8, 6.5);
         wave(guest, strength, t);
+        guest.root.rotation.y *= 1 - strength;
+        guest.head.rotation.x = 0.11 * strength * Math.sin(age * 6);
+        guest.eyes.scale.y =
+          1 - 0.94 * Math.pow(Math.max(0, Math.cos(age * 1.64)), 300);
+        guest.arm.rotation.x -= 0.55 * serve;
+        if (guest === fahad) {
+          scent.visible = serve > 0.03;
+          scent.scale.set(4.6 * serve, 1.56 * serve, 1);
+          guest.elbow.rotation.x = -serve * (0.35 + 0.1 * Math.sin(12 * age));
+          mist.forEach((star, j) => {
+            const u =
+              (age - 10.06 - (j % 6) * 0.128 - Math.floor(j / 6) * 0.64) / 1.04;
+            star.visible = u > 0 && u < 1;
+            if (!star.visible) return;
+            star.scale.setScalar(Math.sin(u * pi));
+            star.position.set(
+              Math.sin(2.4 * j) * u * 2.3,
+              1.68 + u * (1.6 + Math.cos(j)),
+              u * 3.6,
+            );
+            star.rotation.z = age * 3 + j;
+          });
+        }
         hello.visible = strength > 0.02;
         hello.scale.set(3.9 * strength, 1.34 * strength, 1);
         guest.shoulder.rotation.x =
@@ -313,7 +401,7 @@ export function life(
       }
       return {
         door: here && (age < 5 || age > 21),
-        pour: here ? age - 10 : -4,
+        pour: here && guest === regular ? age - 10 : -4,
       };
     },
   };

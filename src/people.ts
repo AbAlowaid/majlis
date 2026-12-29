@@ -350,7 +350,7 @@ export function figure(
   b: Tools,
   o: Outfit,
   kit: Tailor,
-  options: { perfume?: boolean; stands?: boolean } = {},
+  options: { perfume?: boolean; stands?: boolean; fahad?: boolean } = {},
 ) {
   const { put, ball, rod, line } = b;
   const { shell, loop } = kit;
@@ -1147,101 +1147,200 @@ export function figure(
   if (!veiled && !kufiya && style !== "straight" && style !== "bob")
     for (const s of [-1, 1])
       ball(head, skin, 0.92 * s, -0.04, 0.1, 0.15, 0.215, 0.14);
-  const tall = kid ? 0.144 : 0.116;
-  for (const s of [-1, 1]) {
-    ball(eyes, o.iris, 0.339 * s, 0.007, 0.887, 0.092, tall, 0.064);
-    ball(eyes, ink, 0.339 * s, 0.007, 0.912, 0.054, tall * 0.64, 0.05);
-    ball(eyes, white, 0.339 * s - 0.025, 0.05, 0.953, 0.027);
-    if (!male)
-      for (const k of [0, 1])
-        rod(
-          eyes,
-          ink,
-          [s * 0.4, 0.05 + k * 0.05, 0.9],
-          [s * (0.475 - k * 0.02), 0.085 + k * 0.075, 0.872],
-          0.014,
-        );
-    ball(
-      head,
-      man ? hair : mix(hair, ink, 0.25),
-      0.362 * s,
-      0.267,
-      0.85,
-      0.162,
-      man ? 0.055 : 0.043,
-      0.045,
-      -s * 0.105,
-    );
-    ball(
-      head,
-      kid ? "#df765a" : "#c97255",
-      0.51 * s,
-      -0.175,
-      0.778,
-      0.116,
-      0.055,
-      0.034,
-    );
-  }
-  ball(head, skin, 0, -0.144, 0.941, 0.106, 0.093, 0.088);
-  const y = bearded ? -0.446 : -0.36;
-  line(
-    head,
-    "#7b2a1c",
-    [
-      [-0.167, y + 0.042, 0.855],
-      [-0.09, y - 0.017, 0.873],
-      [0, y - 0.034, 0.876],
-      [0.09, y - 0.017, 0.873],
-      [0.167, y + 0.042, 0.855],
-    ],
-    0.025,
-  );
-  if (bearded) {
-    const [full, lip, chin, light, long] = [0, 1, 2, 3, 4].map(
-      (n) => o.beard === n,
-    );
-    const tone = light ? mix(hair, skin, 0.35) : hair;
+  if (options.fahad) {
+    // Fahad's narrower cheeks, arched brows, trimmed jaw and separate chin patch.
+    head.scale.set(0.94, 1.06, 1);
+    const black = "#20191b";
     for (const s of [-1, 1]) {
+      ball(eyes, "#fff1df", s * 0.334, 0.017, 0.885, 0.151, 0.093, 0.053);
+      ball(eyes, "#57362c", s * 0.327, 0.019, 0.925, 0.085, 0.091, 0.039);
+      ball(eyes, "#191519", s * 0.327, 0.019, 0.953, 0.057, 0.061, 0.026);
+      ball(eyes, white, s * 0.327 - 0.023, 0.048, 0.978, 0.021);
+      line(
+        head,
+        black,
+        [
+          [s * 0.162, 0.214, 0.914],
+          [s * 0.32, 0.269, 0.866],
+          [s * 0.428, 0.265, 0.82],
+          [s * 0.538, 0.2, 0.767],
+        ],
+        0.039,
+      );
+      ball(head, black, s * 0.317, 0.247, 0.872, 0.155, 0.047, 0.038, s * 0.16);
       ball(
         head,
-        tone,
-        0.136 * s,
-        -0.291,
-        0.925,
-        lip ? 0.23 : 0.195,
-        light ? 0.05 : 0.088,
-        light ? 0.045 : 0.076,
-        -s * 0.24,
+        black,
+        s * 0.156,
+        -0.304,
+        0.913,
+        0.207,
+        0.078,
+        0.078,
+        -s * 0.23,
       );
-      if (lip)
-        ball(head, tone, 0.35 * s, -0.31, 0.86, 0.09, 0.055, 0.05, s * 0.5);
-      if (full || long) {
+      ball(
+        head,
+        black,
+        s * 0.316,
+        -0.391,
+        0.851,
+        0.068,
+        0.134,
+        0.061,
+        s * 0.28,
+      );
+      ball(
+        head,
+        black,
+        s * 0.695,
+        -0.362,
+        0.552,
+        0.119,
+        0.394,
+        0.118,
+        -s * 0.39,
+      );
+      ball(head, black, s * 0.504, -0.604, 0.58, 0.254, 0.35, 0.166, -s * 0.62);
+      ball(
+        head,
+        black,
+        s * 0.261,
+        -0.761,
+        0.565,
+        0.31,
+        0.245,
+        0.218,
+        -s * 0.42,
+      );
+      ball(head, skin, s * 0.087, -0.193, 0.964, 0.073, 0.056, 0.074);
+    }
+    ball(head, skin, 0, -0.078, 0.94, 0.089, 0.194, 0.092);
+    ball(head, skin, 0, -0.169, 1.008, 0.122, 0.095, 0.095);
+    ball(head, black, 0, -0.858, 0.522, 0.375, 0.202, 0.219);
+    ball(head, black, 0, -0.621, 0.767, 0.106, 0.143, 0.091);
+    ball(head, "#b66552", 0, -0.442, 0.855, 0.17, 0.044, 0.033);
+    line(
+      head,
+      "#622e25",
+      [
+        [-0.222, -0.387, 0.856],
+        [-0.12, -0.421, 0.883],
+        [0, -0.432, 0.89],
+        [0.12, -0.421, 0.883],
+        [0.222, -0.387, 0.856],
+      ],
+      0.021,
+    );
+    for (const s of [-1, 1])
+      ball(
+        root,
+        "#292734",
+        s * 0.199,
+        1.66,
+        0.459,
+        0.217,
+        0.113,
+        0.054,
+        s * 0.52,
+      );
+  } else {
+    const tall = kid ? 0.144 : 0.116;
+    for (const s of [-1, 1]) {
+      ball(eyes, o.iris, 0.339 * s, 0.007, 0.887, 0.092, tall, 0.064);
+      ball(eyes, ink, 0.339 * s, 0.007, 0.912, 0.054, tall * 0.64, 0.05);
+      ball(eyes, white, 0.339 * s - 0.025, 0.05, 0.953, 0.027);
+      if (!male)
+        for (const k of [0, 1])
+          rod(
+            eyes,
+            ink,
+            [s * 0.4, 0.05 + k * 0.05, 0.9],
+            [s * (0.475 - k * 0.02), 0.085 + k * 0.075, 0.872],
+            0.014,
+          );
+      ball(
+        head,
+        man ? hair : mix(hair, ink, 0.25),
+        0.362 * s,
+        0.267,
+        0.85,
+        0.162,
+        man ? 0.055 : 0.043,
+        0.045,
+        -s * 0.105,
+      );
+      ball(
+        head,
+        kid ? "#df765a" : "#c97255",
+        0.51 * s,
+        -0.175,
+        0.778,
+        0.116,
+        0.055,
+        0.034,
+      );
+    }
+    ball(head, skin, 0, -0.144, 0.941, 0.106, 0.093, 0.088);
+    const y = bearded ? -0.446 : -0.36;
+    line(
+      head,
+      "#7b2a1c",
+      [
+        [-0.167, y + 0.042, 0.855],
+        [-0.09, y - 0.017, 0.873],
+        [0, y - 0.034, 0.876],
+        [0.09, y - 0.017, 0.873],
+        [0.167, y + 0.042, 0.855],
+      ],
+      0.025,
+    );
+    if (bearded) {
+      const [full, lip, chin, light, long] = [0, 1, 2, 3, 4].map(
+        (n) => o.beard === n,
+      );
+      const tone = light ? mix(hair, skin, 0.35) : hair;
+      for (const s of [-1, 1]) {
         ball(
           head,
           tone,
-          0.59 * s,
-          -0.532,
-          0.482,
-          0.222,
-          0.438,
-          0.19,
-          -s * 0.64,
+          0.136 * s,
+          -0.291,
+          0.925,
+          lip ? 0.23 : 0.195,
+          light ? 0.05 : 0.088,
+          light ? 0.045 : 0.076,
+          -s * 0.24,
         );
-        ball(head, tone, 0.33 * s, -0.769, 0.51, 0.36, 0.355, 0.245);
+        if (lip)
+          ball(head, tone, 0.35 * s, -0.31, 0.86, 0.09, 0.055, 0.05, s * 0.5);
+        if (full || long) {
+          ball(
+            head,
+            tone,
+            0.59 * s,
+            -0.532,
+            0.482,
+            0.222,
+            0.438,
+            0.19,
+            -s * 0.64,
+          );
+          ball(head, tone, 0.33 * s, -0.769, 0.51, 0.36, 0.355, 0.245);
+        }
       }
-    }
-    if (light) globe(tone, -0.16, 0, 0.955, 0.82, 0.862);
-    if (full || long) ball(head, tone, 0, -0.898, 0.547, 0.474, 0.304, 0.27);
-    if (long) {
-      ball(head, tone, 0, -1.12, 0.6, 0.4, 0.42, 0.24);
-      ball(head, tone, 0, -1.4, 0.66, 0.22, 0.32, 0.17);
-    }
-    if (chin) {
-      ball(head, tone, 0, -0.76, 0.66, 0.2, 0.2, 0.15);
-      ball(head, tone, 0, -0.9, 0.62, 0.13, 0.17, 0.11);
-      for (const s of [-1, 1])
-        ball(head, tone, s * 0.24, -0.47, 0.8, 0.055, 0.16, 0.055, s * 0.14);
+      if (light) globe(tone, -0.16, 0, 0.955, 0.82, 0.862);
+      if (full || long) ball(head, tone, 0, -0.898, 0.547, 0.474, 0.304, 0.27);
+      if (long) {
+        ball(head, tone, 0, -1.12, 0.6, 0.4, 0.42, 0.24);
+        ball(head, tone, 0, -1.4, 0.66, 0.22, 0.32, 0.17);
+      }
+      if (chin) {
+        ball(head, tone, 0, -0.76, 0.66, 0.2, 0.2, 0.15);
+        ball(head, tone, 0, -0.9, 0.62, 0.13, 0.17, 0.11);
+        for (const s of [-1, 1])
+          ball(head, tone, s * 0.24, -0.47, 0.8, 0.055, 0.16, 0.055, s * 0.14);
+      }
     }
   }
   if (o.face) {
