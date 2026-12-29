@@ -243,6 +243,13 @@ test("private PostgreSQL schema and server-side release across the whole gift fl
     family,
     region: 3,
   });
+  const cookieOwner = await request("room/" + id, undefined, "b".repeat(32));
+  assert(cookieOwner.owner);
+  assert.equal(cookieOwner.recoveryVerified, false);
+  assert.equal(
+    (await request("room/" + id, undefined, secret)).recoveryVerified,
+    true,
+  );
   session = await visit();
   assert.deepEqual((await request("room/" + id)).family, family);
   await request("profile/" + id, { family, region: 1 }, "", 403);

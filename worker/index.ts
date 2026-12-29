@@ -24,7 +24,12 @@ async function hash(str: string) {
 function json(data: unknown, status = 200) {
   return Response.json(data, {
     status,
-    headers: { "cache-control": "private,no-store", "x-robots-tag": "noindex" },
+    headers: {
+      "cache-control": "private,no-store",
+      "x-robots-tag": "noindex",
+      "x-content-type-options": "nosniff",
+      "cross-origin-resource-policy": "same-origin",
+    },
   });
 }
 function requireOk(
@@ -38,10 +43,8 @@ function clean(x: unknown, max: number) {
   requireOk(typeof x === "string");
   const s = x
     .normalize("NFKC")
-    .replace(
-      /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,
-      " ",
-    )
+    // Control, bidi and invisible characters can disguise a name.
+    .replace(/[\p{Cc}\p{Cf}\u2028\u2029\u115f\u1160]/gu, " ")
     .trim();
   requireOk(s && [...s].length <= max && !/[<>]/.test(s), C.ui.invalidText);
   const plain = s
@@ -167,7 +170,7 @@ async function route(req: Request, env: Env) {
     return room;
   }
   const ip = req.headers.get("CF-Connecting-IP") || "local";
-  async function limit(kind: string, max: number, seconds = 60) {
+  async function within(kind: string, max: number, seconds = 60) {
     const span = seconds * 1000,
       window = Math.floor(now / span);
     const key = await hash([kind, window, ip].join("|"));
@@ -176,8 +179,11 @@ async function route(req: Request, env: Env) {
       key,
       (window + 1) * span,
     );
-    requireOk(r && r.hits <= max, C.ui.slowDown, 429);
-    if (r.hits === 1) await sql("DELETE FROM limits WHERE until<?", now).run();
+    if (r?.hits === 1) await sql("DELETE FROM limits WHERE until<?", now).run();
+    return !!r && r.hits <= max;
+  }
+  async function limit(kind: string, max: number, seconds = 60) {
+    requireOk(await within(kind, max, seconds), C.ui.slowDown, 429);
   }
   if (!local && path === "/m/example")
     return Response.redirect(new URL("/", u).href, 302);
@@ -194,7 +200,8 @@ async function route(req: Request, env: Env) {
       utm_campaign: C.season,
       utm_content: C.perfumes[i].name,
     }).forEach(([k, v]) => dest.searchParams.set(k, v));
-    if (req.method === "GET")
+    // The link always works, but one visitor can't inflate the store's counts.
+    if (req.method === "GET" && (await within("click", 30)))
       await sql(
         "INSERT INTO clicks VALUES(?,?,1) ON CONFLICT(perfume,place) DO UPDATE SET hits=clicks.hits+1",
         i,
@@ -204,6 +211,7 @@ async function route(req: Request, env: Env) {
   }
   if (path.startsWith("/og/")) {
     const jpeg = path.endsWith(".jpg");
+    await limit("og", 60);
     if (path === "/og/home.jpg" || path === "/og/home.png")
       return og(C.brand, jpeg);
     const r = await roomById(path.slice(4).replace(/\.(png|jpg)$/, ""));
@@ -243,6 +251,8 @@ async function route(req: Request, env: Env) {
         "content-type": "text/html;charset=utf-8",
         "cache-control": "no-store",
         "x-robots-tag": "noindex,nofollow",
+        "x-frame-options": "DENY",
+        "permissions-policy": "camera=(), microphone=(), geolocation=()",
         "referrer-policy": callback
           ? "no-referrer"
           : "strict-origin-when-cross-origin",
@@ -251,7 +261,7 @@ async function route(req: Request, env: Env) {
         "content-security-policy":
           callback || path === "/admin"
             ? "default-src 'self'; script-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
-            : "default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com; connect-src 'self' https://challenges.cloudflare.com; img-src 'self' https: blob: data:; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
+            : "default-src 'self'; script-src 'self' https://challenges.cloudflare.com https://www.youtube.com/iframe_api https://www.youtube.com/s/player/; frame-src https://challenges.cloudflare.com https://www.youtube-nocookie.com; connect-src 'self' https://challenges.cloudflare.com; img-src 'self' https://i.ytimg.com blob: data:; style-src 'self' 'unsafe-inline'; object-src 'none'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
       },
     });
   }
@@ -259,23 +269,19 @@ async function route(req: Request, env: Env) {
   requireOk(post || req.method === "GET", C.ui.invalidRequest, 405);
   let b: RecordRow = {};
   if (post) {
+    requireOk(req.headers.get("origin") === u.origin, C.ui.invalidRequest, 403);
     requireOk(
-      !req.headers.get("origin") || req.headers.get("origin") === u.origin,
-      C.ui.invalidRequest,
-      403,
-    );
-    requireOk(
-      req.headers.get("content-type")?.startsWith("application/json") &&
-        Number(req.headers.get("content-length")) < 12000,
+      req.headers.get("content-type")?.split(";")[0].trim().toLowerCase() ===
+        "application/json" && Number(req.headers.get("content-length")) < 12000,
     );
     const raw = await req.text();
-    requireOk(raw.length < 12000);
+    requireOk(new TextEncoder().encode(raw).byteLength < 12000);
     try {
       b = JSON.parse(raw);
     } catch {
       throw json({ error: C.ui.invalidRequest }, 400);
     }
-    requireOk(b && typeof b === "object");
+    requireOk(b && typeof b === "object" && !Array.isArray(b));
   }
   function profile(profileId: string) {
     const region = index(b.region ?? 0, C.regions);
@@ -324,6 +330,7 @@ async function route(req: Request, env: Env) {
       "https://challenges.cloudflare.com/turnstile/v0/siteverify",
       {
         method: "POST",
+        signal: AbortSignal.timeout(8000),
         body: new URLSearchParams({
           secret: env.TURNSTILE_SECRET,
           response: b.challenge,
@@ -341,7 +348,9 @@ async function route(req: Request, env: Env) {
       403,
     );
   }
-  const auth = req.headers.get("Authorization")?.replace(/^Bearer /, "") || "";
+  const auth =
+    req.headers.get("Authorization")?.match(/^Bearer ([a-f0-9]{32})$/i)?.[1] ||
+    "";
   const key = await hash(auth);
 
   // A browser is recognised by a random bearer cookie. Store only its digest.
@@ -408,7 +417,7 @@ async function route(req: Request, env: Env) {
     );
   }
   if (path === "/api/admin") {
-    requireOk(post && req.headers.get("origin") === u.origin, C.ui.denied, 403);
+    requireOk(post, C.ui.denied, 403);
     const client = env.GOOGLE_CLIENT_ID;
     const action = b.action || "dashboard";
     const withCookie = (response: Response, value: string, seconds: number) => {
@@ -633,7 +642,7 @@ async function route(req: Request, env: Env) {
     const [rewards, activity, traffic, rooms, history, totals] =
       await Promise.all([
         rows(
-          "SELECT a.code,a.redeemed,p.name,a.room,(SELECT count(*) FROM entries e JOIN gifts g ON g.id=e.gift WHERE e.room=a.room AND e.uid<>a.uid) total FROM rewards a JOIN participants p ON p.uid=a.uid ORDER BY CASE WHEN a.redeemed IS NULL THEN 0 ELSE 1 END,a.redeemed DESC,a.code",
+          "SELECT a.code,a.redeemed,p.name,a.room,(SELECT count(*) FROM entries e JOIN gifts g ON g.id=e.gift WHERE e.room=a.room AND e.uid<>a.uid) total,(SELECT min(g.created) FROM gifts g WHERE g.room=a.room) AS since,(SELECT max(g.created) FROM gifts g WHERE g.room=a.room) AS latest FROM rewards a JOIN participants p ON p.uid=a.uid ORDER BY CASE WHEN a.redeemed IS NULL THEN 0 ELSE 1 END,a.redeemed DESC,a.code",
         ),
         rows(
           "SELECT (created+10800000)/86400000 AS bucket, count(*) AS total, 'rooms' AS kind FROM rooms WHERE created>=? AND id<>? AND secret<>? GROUP BY 1 UNION ALL SELECT (created+10800000)/86400000 AS bucket,count(*) AS total,'gifts' AS kind FROM gifts WHERE created>=? AND room<>? GROUP BY 1",
@@ -770,12 +779,13 @@ async function route(req: Request, env: Env) {
     !demo && !official
       ? await first("SELECT uid FROM proprietors WHERE room=?", r.id)
       : null;
+  const recoveryVerified = !official && !demo && !!auth && r.secret === key;
   const owner = official
     ? !!auth &&
       !!rawAdmin &&
       auth === (await brandToken(r.id)) &&
       !!(await adminEmail())
-    : !demo && (r.secret === key || (!!uid && proprietor?.uid === uid));
+    : !demo && (recoveryVerified || (!!uid && proprietor?.uid === uid));
   const season: Season = demo ? C.season : r.season;
   const at = Date.parse(conf[season]);
   const preview = local && demo && u.searchParams.get("preview") === "1";
@@ -832,6 +842,7 @@ async function route(req: Request, env: Env) {
       : false;
   const campaign = season + "-" + C.seasons[season].date;
   if (post && action === "claim") {
+    await limit("claim", 12);
     requireOk(owner && participant && uid, C.ui.denied, 403);
     requireOk(
       (await eligible()) >= platinumAt && !(await duplicate()),
@@ -929,6 +940,7 @@ async function route(req: Request, env: Env) {
         outfit: r.outfit,
         hair: r.hair,
         owner,
+        recoveryVerified,
         official,
         demo,
         season,
@@ -1015,6 +1027,7 @@ async function route(req: Request, env: Env) {
   }
   requireOk(owner, C.ui.denied, 403);
   if (action === "profile") {
+    await limit("profile", 30);
     await profile(r.id).run();
   } else if (action === "delete") {
     requireOk(!official, C.ui.denied, 403);

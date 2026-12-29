@@ -205,6 +205,60 @@ test("server lock, sender attribution, moderation, owner rights and actual sched
   await request("delete/" + id, {}, secret);
   await request("room/" + id, undefined, "", 404);
 });
+test("same-origin JSON objects only, private responses and frame protection", async () => {
+  const page = await fetch(origin + "/");
+  assert.equal(page.headers.get("x-frame-options"), "DENY");
+  assert.match(
+    page.headers.get("content-security-policy"),
+    /object-src 'none'/,
+  );
+  const home = await fetch(origin + "/api/home");
+  assert.match(home.headers.get("cache-control"), /no-store/);
+  assert.equal(home.headers.get("cross-origin-resource-policy"), "same-origin");
+  for (const [from, type, value, status] of [
+    ["", "application/json", {}, 403],
+    ["https://example.invalid", "application/json", {}, 403],
+    [origin, "text/plain", {}, 400],
+    [origin, "application/json", [], 400],
+  ]) {
+    const res = await fetch(origin + "/api/admin", {
+      method: "POST",
+      headers: { "Content-Type": type, ...(from ? { Origin: from } : {}) },
+      body: JSON.stringify(value),
+    });
+    assert.equal(res.status, status);
+  }
+});
+test("invisible names, inflated store clicks and repeated image renders", async () => {
+  for (const name of ["\u3164", "\u00ad\u2060", "\u061c\ufeff"])
+    await request("create", { ...look, name }, "", 400);
+  const { id } = await request("create", { ...look, name: "نو\u00adرة" });
+  assert.equal((await request("room/" + id)).name, "نو رة");
+  // Its own address, so this test can't use up another test's allowance.
+  const headers = { "CF-Connecting-IP": "203.0.113.9" };
+  const total = async () =>
+    (await request("admin", { action: "dashboard" }, admin)).counts.clicks;
+  const before = await total();
+  for (let i = 0; i < 36; i++) {
+    const res = await fetch(origin + "/go/0/catalog", {
+      redirect: "manual",
+      headers,
+    });
+    assert.equal(res.status, 302);
+  }
+  const counted = (await total()) - before;
+  // A run can cross into the next minute, which allows a second window.
+  assert(counted === 30 || counted === 36, "counted " + counted);
+  const image = await fetch(origin + "/og/home.jpg", { headers });
+  assert.equal(image.status, 200);
+  assert.match(image.headers.get("cache-control"), /s-maxage/);
+  let refused = false;
+  for (let i = 0; i < 125 && !refused; i++)
+    refused =
+      (await fetch(origin + "/og/" + "0".repeat(32) + ".jpg", { headers }))
+        .status === 429;
+  assert(refused);
+});
 test("invalid text, unknown choices and excessive requests", async () => {
   const { id } = await request("create", look);
   for (const bad of [
@@ -255,7 +309,7 @@ test("production mode rejects demo unlock and fails closed without Turnstile", a
     assert.equal((await (await fetch(url + "/api/home")).json()).id, r.id);
     const result = await fetch(url + "/api/send/example", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Origin: url },
       body: JSON.stringify(gift),
     });
     assert.equal(result.status, 404);
@@ -265,6 +319,7 @@ test("production mode rejects demo unlock and fails closed without Turnstile", a
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        Origin: url,
         cookie: welcome.headers.get("set-cookie").split(";")[0],
       },
       body: JSON.stringify(look),

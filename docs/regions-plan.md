@@ -48,6 +48,8 @@ Branch: `majlis-regions`. `main` deploys to production, so merge only finished, 
 
 - **Separate admin dashboard** at `/admin`. Verified Google sign-in, two private account slots, single-use challenges and revocable eight-hour sessions. Daily activity, CSV export, product clicks, searchable rooms, pause controls, reports, schedules, discounts, reward review and audit history. Unopened messages and perfumes stay locked. See `tests/admin.mjs` for the browser flows and `tests/postgres.mjs` for signed-token and role checks.
 
+- **Security review** (29 December 2026). Reviewed the worker, browser code, admin sign-in, dependencies, git history, Vercel settings and database grants. Changes need a same-origin JSON object, recovery keys are saved only once the server verifies them, and new rooms keep the owner key out of the URL. Image rendering, click counts, claims and profile edits have per-address limits. Names can't use invisible characters. Static files get the same basic headers as pages. Admin prize requests show when the first and last gifts arrived. Run `node tests/recovery.mjs` for recovery links. The preview accepts `PORT`, and the browser tests accept `URL`.
+
 ## To do
 
 No remaining items in this plan.

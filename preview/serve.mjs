@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import { unstable_dev } from "wrangler";
 import { isIP } from "node:net";
+const port = Number(process.env.PORT) || 8000;
 const directory = ".wrangler/visitor-preview";
 execFileSync(
   process.execPath,
@@ -71,7 +72,7 @@ const app = createServer(async (req, res) => {
   try {
     const host = req.headers.host || "";
     const local =
-      ["127.0.0.1:8000", "localhost:8000"].includes(host) &&
+      ["127.0.0.1:" + port, "localhost:" + port].includes(host) &&
       !req.headers["cf-ray"] &&
       !req.headers["x-forwarded-for"] &&
       !req.headers["cf-connecting-ip"];
@@ -123,7 +124,12 @@ const app = createServer(async (req, res) => {
     }
     if (
       !(post ? forms : publicRoutes).test(path) &&
-      !(local && (post ? path === "/api/admin" : ["/admin", "/api/google"].includes(path)))
+      !(
+        local &&
+        (post
+          ? path === "/api/admin"
+          : ["/admin", "/api/google"].includes(path))
+      )
     )
       return stop(404);
     const ip = req.headers["cf-connecting-ip"] || "127.0.0.1";
@@ -197,8 +203,8 @@ const app = createServer(async (req, res) => {
     else res.end();
   }
 });
-app.listen(8000, "127.0.0.1", () =>
-  console.log("Ready on http://localhost:8000"),
+app.listen(port, "127.0.0.1", () =>
+  console.log("Ready on http://localhost:" + port),
 );
 async function close() {
   app.close();

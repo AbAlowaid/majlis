@@ -986,6 +986,7 @@ export type Room = Look & {
   now: number;
   at: number;
   owner: boolean;
+  recoveryVerified?: boolean;
   demo: boolean;
   official: boolean;
   local: boolean;

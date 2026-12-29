@@ -95,6 +95,8 @@ try {
           room,
           name: "محمد",
           total: 32,
+          since: now - 86400000,
+          latest: now,
           redeemed: null,
         },
       ],

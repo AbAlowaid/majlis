@@ -78,23 +78,15 @@ for (const [key, color] of Object.entries(C.colors))
 const loc = location.pathname,
   id = loc.startsWith("/m/") ? loc.split("/")[2] : "";
 const sharing = new URLSearchParams(location.search).get("share") === "1";
-const initial =
-  location.hash.startsWith("#owner=") &&
-  /^[a-f0-9]{32}$/.test(location.hash.slice(7))
-    ? location.hash.slice(7)
-    : "";
-if (initial && /^[a-f0-9]{32}$/.test(id) && /^[a-f0-9]{32}$/.test(initial)) {
-  storage.put(id, initial);
-  storage.put("mine-v2", id);
+const validRoom = /^[a-f0-9]{32}$/.test(id);
+const incoming = validRoom
+  ? location.hash.match(/^#(owner|brand)=([a-f0-9]{32})$/)
+  : null;
+const initial = incoming?.[1] === "owner" ? incoming[2] : "";
+if (incoming || (validRoom && sharing))
   history.replaceState(null, "", location.pathname);
-}
-const brandAccess =
-  /^[a-f0-9]{32}$/.test(id) && /^#brand=[a-f0-9]{32}$/.test(location.hash)
-    ? location.hash.slice(7)
-    : "";
-if (brandAccess) history.replaceState(null, "", location.pathname);
-const secret =
-  brandAccess || initial || (/^[a-f0-9]{32}$/.test(id) ? storage.get(id) : "");
+const savedKey = validRoom ? storage.get(id) : "";
+let secret = incoming?.[2] || savedKey;
 
 const date = (ms: number) =>
   new Date(ms).toLocaleString("ar-SA-u-ca-gregory-nu-latn", {
@@ -542,13 +534,25 @@ function App() {
     const count = ++last.current;
     try {
       const simulate = isTrial && performance.now() >= trialTime.current;
-      const r: Room = await api(
+      let r: Room = await api(
         id && id !== "example"
           ? "room/" + id
           : "home" + (simulate ? "?preview=1" : ""),
         undefined,
         secret,
       );
+      // An owner cookie can grant access even if an incoming recovery link is invalid.
+      // Only remember a key the server verified independently of that cookie.
+      if (initial && secret === initial && count === last.current) {
+        if (r.recoveryVerified && r.id === id) {
+          storage.put(id, initial);
+          storage.put("mine-v2", id);
+        } else {
+          secret = savedKey;
+          if (savedKey && savedKey !== initial)
+            r = await api("room/" + id, undefined, savedKey);
+        }
+      }
       if ((r.local || r.trialAvailable) && r.demo && isTrial && !simulate) {
         r.open = false;
         r.at = r.now + Math.max(1, trialTime.current - performance.now());
@@ -818,7 +822,11 @@ function App() {
       });
       storage.put(result.id, result.secret);
       storage.put("mine-v2", result.id);
-      location.assign("/m/" + result.id + "?share=1#owner=" + result.secret);
+      const fallback =
+        storage.get(result.id) === result.secret
+          ? ""
+          : "#owner=" + result.secret;
+      location.assign("/m/" + result.id + "?share=1" + fallback);
     });
   }
   async function copyText(s: string, feedback: string = C.ui.copied) {
@@ -1710,7 +1718,7 @@ function App() {
                     </>
                   )}
                 </div>
-                {r.owner && secret && !r.official && (
+                {r.owner && r.recoveryVerified && secret && !r.official && (
                   <details className="owner-key">
                     <summary>
                       <KeyRound size={17} />

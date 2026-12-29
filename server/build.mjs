@@ -38,5 +38,17 @@ await json(fn + "/.vc-config.json", {
 });
 await json(out + "/config.json", {
   version: 3,
-  routes: [{ handle: "filesystem" }, { src: "/(.*)", dest: "/majlis" }],
+  routes: [
+    // Static files skip the function, so give them its safety headers here.
+    {
+      src: "/(.*)",
+      headers: {
+        "x-content-type-options": "nosniff",
+        "x-frame-options": "DENY",
+      },
+      continue: true,
+    },
+    { handle: "filesystem" },
+    { src: "/(.*)", dest: "/majlis" },
+  ],
 });

@@ -139,7 +139,7 @@ export async function og(name: string, jpeg = false) {
     return new Response(bytes as BodyInit, {
       headers: {
         "content-type": jpeg ? "image/jpeg" : "image/png",
-        "cache-control": "public,max-age=300",
+        "cache-control": "public,max-age=300,s-maxage=600",
         "x-content-type-options": "nosniff",
       },
     });

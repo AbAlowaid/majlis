@@ -28,6 +28,8 @@ type Reward = {
   room: string;
   name: string;
   total: number;
+  since: number | null;
+  latest: number | null;
   redeemed: number | null;
 };
 type Dashboard = {
@@ -702,6 +704,11 @@ export default function Admin() {
                     <a href={"/m/" + r.room} target="_blank" rel="noreferrer">
                       {r.total} هدية <ExternalLink size={15} />
                     </a>
+                    {r.since && r.latest && (
+                      <small>
+                        أول هدية {stamp(r.since)} · آخر هدية {stamp(r.latest)}
+                      </small>
+                    )}
                   </div>
                   <div>
                     {r.redeemed ? (
